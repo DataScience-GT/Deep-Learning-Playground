@@ -2,7 +2,8 @@
 name = "training"
 version = "0.1.0"
 description = ""
-authors = [{ name = "Daniel Wu", email = "dwu359@gatech.edu" }]
+authors = [{ name = "Daniel Wu", email = "dwu359@gatech.edu" }, 
+           { name = "Branden Chen", email = "bchen452@gatech.edu"}]
 readme = "README.md"
 requires-python = ">=3.9,<3.10"
 dependencies = [
