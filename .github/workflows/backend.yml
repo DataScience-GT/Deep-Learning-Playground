@@ -53,7 +53,7 @@ jobs:
         with:
           black_args: "training backend"
 
-      - uses: stefanzweifel/git-auto-commit-action@v4
+      - uses: stefanzweifel/git-auto-commit-action@v7
         if: steps.action_black.outputs.is_formatted == 'true'
         with:
           commit_message: ":art: Format Python code with psf/black"
