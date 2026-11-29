@@ -1,7 +1,7 @@
 FROM python:3.9-slim-bookworm AS base
 
 # uv: pinned binary copied from the official image
-COPY --from=ghcr.io/astral-sh/uv:0.13.1 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.10 /uv /uvx /bin/
 
 # The venv lives outside $APP_HOME so docker-compose's bind mount of training/
 # can't hide it (or shadow it with a host .venv). Its bin/ is on PATH, so
