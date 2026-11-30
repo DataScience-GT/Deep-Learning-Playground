@@ -3,6 +3,7 @@ from typing import Callable, Optional, Union, cast
 
 from numpy import ndarray
 from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
 from sklearn.utils import Bunch
 from sklearn.conftest import fetch_california_housing
 from sklearn.datasets import load_breast_cancer, load_diabetes, load_iris, load_wine
@@ -62,6 +63,20 @@ class SklearnDatasetCreator(TrainTestDatasetCreator):
             tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series],
             train_test_split(X, y, test_size=test_size, shuffle=shuffle),
         )
+        # Put every feature on the same scale (mean 0, std 1), fitted on the
+        # training split only. Without this, columns with large values (Wine's
+        # proline is in the 1000s) stall training at chance accuracy.
+        scaler = StandardScaler().fit(self._X_train)
+        self._X_train = pd.DataFrame(
+            scaler.transform(self._X_train),
+            columns=self._X_train.columns,
+            index=self._X_train.index,
+        )
+        self._X_test = pd.DataFrame(
+            scaler.transform(self._X_test),
+            columns=self._X_test.columns,
+            index=self._X_test.index,
+        )
 
     @classmethod
     def getDefaultDataset(cls, name: str) -> pd.DataFrame:
@@ -81,6 +96,15 @@ class SklearnDatasetCreator(TrainTestDatasetCreator):
         y = default_dataset["target"]
         X = default_dataset.drop("target", axis=1)
         return cls(X, y, test_size, shuffle, list(raw_data.target_names) if hasattr(raw_data, "target_names") else None)  # type: ignore
+
+    def standardizeTarget(self) -> None:
+        """For regression: put the target on mean 0 / std 1 (fitted on the
+        training split). Diabetes targets go up to ~350, which makes SGD's
+        loss blow up to infinity; scaled, SGD and Adam both train."""
+        mean = self._y_train.mean()
+        std = self._y_train.std() or 1.0
+        self._y_train = (self._y_train - mean) / std
+        self._y_test = (self._y_test - mean) / std
 
     def createTrainDataset(self) -> Dataset:
         X_train_tensor = Variable(torch.Tensor(self._X_train.to_numpy()))

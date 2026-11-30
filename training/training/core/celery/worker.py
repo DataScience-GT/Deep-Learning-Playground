@@ -1,15 +1,17 @@
+import json
+import math
+import os
 from datetime import date
+from typing import Optional
+
 from celery import Celery
 import django
-from django.conf import settings
 
-settings.configure()
+# Load the project's settings so the worker can use Django's database
+# (trainspace status and results live there, not in S3).
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "training.settings")
 django.setup()
 
-import boto3
-
-
-from training.constants import DLP_EXECUTIONS_BUCKET_NAME
 from training.core.celery.criterion import getCriterionHandler
 from training.core.celery.dataset import SklearnDatasetCreator
 from training.core.celery.dataset import ImageDefaultDatasetCreator
@@ -23,6 +25,7 @@ from training.core.celery.train_types import (
     DetailedTrainResultsData,
     TrainResultsData,
 )
+from training.trainspace.models import Trainspace, parse_trainspace_id
 
 from training import celeryconfig
 
@@ -30,14 +33,25 @@ celery_app = Celery("celery")
 celery_app.config_from_object(celeryconfig)
 
 
-def saveDetailedTrainResultsDataToS3(
+def setTrainspaceStatus(
+    trainspace_id: str, status: str, error: Optional[str] = None
+) -> None:
+    pk = parse_trainspace_id(trainspace_id)
+    if pk is not None:
+        Trainspace.objects.filter(pk=pk).update(status=status, error=error)
+
+
+def saveDetailedTrainResultsData(
     detailedTrainResultsData: DetailedTrainResultsData,
-):
-    s3 = boto3.resource("s3")
-    s3.Object(
-        DLP_EXECUTIONS_BUCKET_NAME,
-        f"{detailedTrainResultsData.basic_info.trainspaceId}.json",
-    ).put(Body=detailedTrainResultsData.json())
+) -> None:
+    pk = parse_trainspace_id(detailedTrainResultsData.basic_info.trainspaceId)
+    if pk is None:
+        return
+    Trainspace.objects.filter(pk=pk).update(
+        status="SUCCESS",
+        error=None,
+        results=json.loads(detailedTrainResultsData.json()),
+    )
 
 
 def collectTrainingResults(trainer, basic_info, is_classification):
@@ -55,11 +69,30 @@ def collectTrainingResults(trainer, basic_info, is_classification):
             "y_values": [],
         },
     ]
+    trainTestAccuracy = [
+        {
+            "x_name": "Epoch",
+            "y_name": "Train accuracy",
+            "x_values": [],
+            "y_values": [],
+        },
+        {
+            "x_name": "Epoch",
+            "y_name": "Test accuracy",
+            "x_values": [],
+            "y_values": [],
+        },
+    ]
     for epoch_result in trainer:
         trainTestLoss[0]["x_values"].append(epoch_result.epoch_num)
         trainTestLoss[0]["y_values"].append(epoch_result.train_loss)
         trainTestLoss[1]["x_values"].append(epoch_result.epoch_num)
         trainTestLoss[1]["y_values"].append(epoch_result.test_loss)
+        if is_classification:
+            trainTestAccuracy[0]["x_values"].append(epoch_result.epoch_num)
+            trainTestAccuracy[0]["y_values"].append(epoch_result.train_accuracy)
+            trainTestAccuracy[1]["x_values"].append(epoch_result.epoch_num)
+            trainTestAccuracy[1]["y_values"].append(epoch_result.test_accuracy)
 
     all_metrics = [
         {
@@ -70,6 +103,14 @@ def collectTrainingResults(trainer, basic_info, is_classification):
         }
     ]
     if is_classification:
+        all_metrics.append(
+            {
+                "name": "Train and test accuracy vs epoch",
+                "time_series": trainTestAccuracy,
+                "graph_index": 1,
+                "chart_type": "LINE",
+            }
+        )
         confusionMatrix = trainer.generate_confusion_matrix()
         aucRocCurve = trainer.generate_AUC_ROC_CURVE()
         all_metrics.append(
@@ -77,7 +118,7 @@ def collectTrainingResults(trainer, basic_info, is_classification):
                 "name": "Confusion matrix",
                 "values": confusionMatrix.tolist(),
                 "chart_type": "CONFUSION_MATRIX",
-                "graph_index": 1,
+                "graph_index": 2,
             }
         )
         all_metrics.append(
@@ -85,7 +126,7 @@ def collectTrainingResults(trainer, basic_info, is_classification):
                 "name": "AUC/ROC curve",
                 "values": aucRocCurve,
                 "chart_type": "AUC/ROC",
-                "graph_index": 2,
+                "graph_index": 3,
             }
         )
 
@@ -95,9 +136,7 @@ def collectTrainingResults(trainer, basic_info, is_classification):
     return detailedTrainResultsData
 
 
-@celery_app.task(name="tabularTrainTask")
-def tabularTrainTask(input: dict, uid: str):
-    tabularParams = TabularParams(**input)
+def trainTabular(tabularParams: TabularParams, uid: str) -> DetailedTrainResultsData:
     basic_info = TrainResultsData(
         **{
             "name": tabularParams.name,
@@ -109,52 +148,81 @@ def tabularTrainTask(input: dict, uid: str):
         }
     )
 
-    if tabularParams.default:
-        dataCreator = SklearnDatasetCreator.fromDefault(
-            tabularParams.default, tabularParams.test_size, tabularParams.shuffle
-        )
-        train_loader = DataLoader(
-            dataCreator.createTrainDataset(),
-            batch_size=tabularParams.batch_size,
-            shuffle=False,
-            drop_last=True,
-        )
+    if not tabularParams.default:
+        raise ValueError("Only default datasets are supported")
 
-        test_loader = DataLoader(
-            dataCreator.createTestDataset(),
-            batch_size=tabularParams.batch_size,
-            shuffle=False,
-            drop_last=True,
-        )
+    dataCreator = SklearnDatasetCreator.fromDefault(
+        tabularParams.default, tabularParams.test_size, tabularParams.shuffle
+    )
+    if tabularParams.problem_type == "REGRESSION":
+        dataCreator.standardizeTarget()
+    train_loader = DataLoader(
+        dataCreator.createTrainDataset(),
+        batch_size=tabularParams.batch_size,
+        shuffle=False,
+        drop_last=True,
+    )
 
-        model = DLModel.fromLayerParamsList(tabularParams.user_arch)
-        optimizer = getOptimizer(model, tabularParams.optimizer_name, 0.05)
-        criterionHandler = getCriterionHandler(tabularParams.criterion)
-        if tabularParams.problem_type == "CLASSIFICATION":
-            trainer = ClassificationTrainer(
-                train_loader,
-                test_loader,
-                model,
-                optimizer,
-                criterionHandler,
-                tabularParams.epochs,
-                dataCreator.getCategoryList(),
-            )
-        else:
-            trainer = RegressionTrainer(
-                train_loader,
-                test_loader,
-                model,
-                optimizer,
-                criterionHandler,
-                tabularParams.epochs,
-            )
-        detailedTrainResultsData = collectTrainingResults(
-            trainer, basic_info, tabularParams.problem_type == "CLASSIFICATION"
-        )
+    test_loader = DataLoader(
+        dataCreator.createTestDataset(),
+        batch_size=tabularParams.batch_size,
+        shuffle=False,
+        drop_last=True,
+    )
 
-        # save detailedTrainResultsData
-        saveDetailedTrainResultsDataToS3(detailedTrainResultsData)
+    model = DLModel.fromLayerParamsList(tabularParams.user_arch)
+    optimizer = getOptimizer(model, tabularParams.optimizer_name, 0.05)
+    criterionHandler = getCriterionHandler(tabularParams.criterion)
+    if tabularParams.problem_type == "CLASSIFICATION":
+        trainer = ClassificationTrainer(
+            train_loader,
+            test_loader,
+            model,
+            optimizer,
+            criterionHandler,
+            tabularParams.epochs,
+            dataCreator.getCategoryList(),
+        )
+    else:
+        trainer = RegressionTrainer(
+            train_loader,
+            test_loader,
+            model,
+            optimizer,
+            criterionHandler,
+            tabularParams.epochs,
+        )
+    detailedTrainResultsData = collectTrainingResults(
+        trainer, basic_info, tabularParams.problem_type == "CLASSIFICATION"
+    )
+    raiseIfLossDiverged(detailedTrainResultsData)
+    return detailedTrainResultsData
+
+
+def raiseIfLossDiverged(detailedTrainResultsData: DetailedTrainResultsData) -> None:
+    # NaN/inf can't be stored as JSON (or read by the browser), so a run whose
+    # loss blew up ends as ERROR with a readable message instead.
+    for chart in detailedTrainResultsData.all_metrics:
+        for series in getattr(chart, "time_series", []):
+            if not all(math.isfinite(value) for value in series.y_values):
+                raise ValueError(
+                    "Training diverged: the loss became NaN or infinite. "
+                    "Try Adam, fewer epochs, or a smaller model."
+                )
+
+
+@celery_app.task(name="tabularTrainTask")
+def tabularTrainTask(input: dict, uid: str):
+    tabularParams = TabularParams(**input)
+    setTrainspaceStatus(tabularParams.trainspace_id, "TRAINING")
+    try:
+        detailedTrainResultsData = trainTabular(tabularParams, uid)
+        saveDetailedTrainResultsData(detailedTrainResultsData)
+    except Exception as e:
+        setTrainspaceStatus(
+            tabularParams.trainspace_id, "ERROR", str(e) or type(e).__name__
+        )
+        raise
 
 
 @celery_app.task(name="imageTrainTask")
@@ -191,4 +259,4 @@ def imageTrainTask(input: dict, uid: str):
             detailedTrainResultsData = collectTrainingResults(trainer, basic_info, True)
 
             # save detailedTrainResultsData
-            saveDetailedTrainResultsDataToS3(detailedTrainResultsData)
+            saveDetailedTrainResultsData(detailedTrainResultsData)
