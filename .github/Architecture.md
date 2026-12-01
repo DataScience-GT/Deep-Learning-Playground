@@ -9,238 +9,240 @@
 |  |  |  |- 📜 __init__.py
 |  |  |  |- 📜 health_check_middleware.py
 |  |  |- 📂 routes:
-|  |  |  |- 📂 datasets:
-|  |  |  |  |- 📂 default:
-|  |  |  |  |  |- 📜 schemas.py
-|  |  |  |  |  |- 📜 __init__.py
-|  |  |  |  |  |- 📜 columns.py
-|  |  |  |  |- 📜 __init__.py
-|  |  |  |- 📂 image:
-|  |  |  |  |- 📜 schemas.py
-|  |  |  |  |- 📜 __init__.py
-|  |  |  |  |- 📜 image.py
 |  |  |  |- 📂 audio:
-|  |  |  |  |- 📜 schemas.py
 |  |  |  |  |- 📜 __init__.py
 |  |  |  |  |- 📜 audio.py
-|  |  |  |- 📂 tabular:
 |  |  |  |  |- 📜 schemas.py
+|  |  |  |- 📂 tabular:
 |  |  |  |  |- 📜 __init__.py
+|  |  |  |  |- 📜 schemas.py
 |  |  |  |  |- 📜 tabular.py
-|  |  |  |- 📜 schemas.py
+|  |  |  |- 📂 image:
+|  |  |  |  |- 📜 __init__.py
+|  |  |  |  |- 📜 schemas.py
+|  |  |  |  |- 📜 image.py
+|  |  |  |- 📂 datasets:
+|  |  |  |  |- 📂 default:
+|  |  |  |  |  |- 📜 __init__.py
+|  |  |  |  |  |- 📜 columns.py
+|  |  |  |  |  |- 📜 schemas.py
+|  |  |  |  |- 📜 __init__.py
 |  |  |  |- 📜 __init__.py
+|  |  |  |- 📜 schemas.py
 |  |  |- 📂 core:
 |  |  |  |- 📂 celery:
-|  |  |  |  |- 📜 Dockerfile
 |  |  |  |  |- 📜 __init__.py
+|  |  |  |  |- 📜 train_types.py
 |  |  |  |  |- 📜 optimizer.py : what optimizer to use (ie: SGD or Adam for now)
 |  |  |  |  |- 📜 dataset.py : read in the dataset through URL or file upload
-|  |  |  |  |- 📜 train_types.py
+|  |  |  |  |- 📜 Dockerfile
+|  |  |  |  |- 📜 worker.py
 |  |  |  |  |- 📜 trainer.py
 |  |  |  |  |- 📜 dl_model.py : torch model based on user specifications from drag and drop
 |  |  |  |  |- 📜 criterion.py
-|  |  |  |  |- 📜 worker.py
 |  |  |  |- 📜 __init__.py
 |  |  |  |- 📜 authenticator.py
-|  |  |- 📜 __init__.py
-|  |  |- 📜 wsgi.py
-|  |  |- 📜 celeryconfig.py
-|  |  |- 📜 settings.py
-|  |  |- 📜 asgi.py
-|  |  |- 📜 urls.py
 |  |  |- 📜 celery_app.py
 |  |  |- 📜 constants.py : list of helpful constants
-|  |- 📜 pytest.ini
+|  |  |- 📜 __init__.py
+|  |  |- 📜 asgi.py
+|  |  |- 📜 settings.py
+|  |  |- 📜 celeryconfig.py
+|  |  |- 📜 urls.py
+|  |  |- 📜 wsgi.py
+|  |- 📜 .dockerignore
 |  |- 📜 cli.py
-|  |- 📜 Dockerfile
-|  |- 📜 README.md
-|  |- 📜 docker-compose.yml
-|  |- 📜 docker-compose.prod.yml
 |  |- 📜 pyproject.toml
-|  |- 📜 environment.yml
-|  |- 📜 poetry.lock
+|  |- 📜 docker-compose.prod.yml
+|  |- 📜 README.md
+|  |- 📜 Dockerfile
+|  |- 📜 docker-compose.yml
+|  |- 📜 pytest.ini
 |  |- 📜 manage.py
+|  |- 📜 uv.lock
 ```
 
 ## Frontend Architecture
 
 ```
 📦 frontend
-|  |- 📂 public:
-|  |  |- 📂 images:
-|  |  |  |- 📂 learn_mod_images:
-|  |  |  |  |- 📜 neuralnet.png
-|  |  |  |  |- 📜 ReLUactivation.png
-|  |  |  |  |- 📜 binarystepactivation.png
-|  |  |  |  |- 📜 neuron.png
-|  |  |  |  |- 📜 sigmoidactivation.png
-|  |  |  |  |- 📜 robotImage.jpg
-|  |  |  |  |- 📜 LeakyReLUactivation.png
-|  |  |  |  |- 📜 neuronWithEquation.png
-|  |  |  |  |- 📜 lossExampleTable.png
-|  |  |  |  |- 📜 lossExampleEquation.png
-|  |  |  |  |- 📜 sigmoidfunction.png
-|  |  |  |  |- 📜 tanhactivation.png
-|  |  |  |  |- 📜 lossExample.png
-|  |  |  |- 📂 logos:
-|  |  |  |  |- 📂 dlp_branding:
-|  |  |  |  |  |- 📜 dlp-logo.svg : DLP Logo, duplicate of files in public, but essential as the frontend can't read public
-|  |  |  |  |  |- 📜 dlp-logo.png : DLP Logo, duplicate of files in public, but essential as the frontend can't read public
-|  |  |  |  |- 📜 dsgt-logo-light.png
-|  |  |  |  |- 📜 pytorch-logo.png
-|  |  |  |  |- 📜 python-logo.png
-|  |  |  |  |- 📜 google.png
-|  |  |  |  |- 📜 aws-logo.png
-|  |  |  |  |- 📜 github.png
-|  |  |  |  |- 📜 flask-logo.png
-|  |  |  |  |- 📜 dsgt-logo-white-back.png
-|  |  |  |  |- 📜 dsgt-logo-dark.png
-|  |  |  |  |- 📜 react-logo.png
-|  |  |  |  |- 📜 pandas-logo.png
-|  |  |  |- 📂 wiki_images:
-|  |  |  |  |- 📜 sigmoid_equation.png
-|  |  |  |  |- 📜 conv2d.gif
-|  |  |  |  |- 📜 softmax_equation.png : PNG file of Softmax equation
-|  |  |  |  |- 📜 batchnorm_diagram.png
-|  |  |  |  |- 📜 dropout_diagram.png
-|  |  |  |  |- 📜 maxpool2d.gif
-|  |  |  |  |- 📜 conv2d2.gif
-|  |  |  |  |- 📜 tanh_equation.png
-|  |  |  |  |- 📜 avgpool_maxpool.gif
-|  |  |  |  |- 📜 tanh_plot.png
-|  |  |  |- 📜 demo_video.gif : GIF tutorial of a simple classification training session
-|  |  |- 📜 manifest.json : Default React file for choosing icon based on
-|  |  |- 📜 robots.txt
-|  |  |- 📜 index.html : Base HTML file that will be initially rendered
-|  |  |- 📜 dlp-logo.ico : DLP Logo
 |  |- 📂 layer_docs:
-|  |  |- 📜 Softmax.md : Doc for Softmax layer
 |  |  |- 📜 softmax_equation.png : PNG file of Softmax equation
-|  |  |- 📜 Linear.md : Doc for Linear layer
 |  |  |- 📜 ReLU.md : Doc for ReLU later
+|  |  |- 📜 Softmax.md : Doc for Softmax layer
+|  |  |- 📜 Linear.md : Doc for Linear layer
 |  |- 📂 src:
-|  |  |- 📂 pages:
-|  |  |  |- 📂 train:
-|  |  |  |  |- 📜 [train_space_id].tsx
-|  |  |  |  |- 📜 index.tsx
-|  |  |  |  |- 📜 metrics_to_charts.tsx
-|  |  |  |- 📜 settings.tsx
-|  |  |  |- 📜 dashboard.tsx
-|  |  |  |- 📜 login.tsx
-|  |  |  |- 📜 learn.tsx
-|  |  |  |- 📜 _app.tsx
-|  |  |  |- 📜 _document.tsx
-|  |  |  |- 📜 LearnContent.tsx
-|  |  |  |- 📜 feedback.tsx
-|  |  |  |- 📜 forgot.tsx
-|  |  |  |- 📜 wiki.tsx
-|  |  |  |- 📜 about.tsx
-|  |  |- 📂 features:
-|  |  |  |- 📂 Train:
-|  |  |  |  |- 📂 components:
-|  |  |  |  |  |- 📜 DatasetStepLayout.tsx
-|  |  |  |  |  |- 📜 CreateTrainspace.tsx
-|  |  |  |  |  |- 📜 TrainspaceLayout.tsx
-|  |  |  |  |- 📂 features:
-|  |  |  |  |  |- 📂 Image:
-|  |  |  |  |  |  |- 📂 components:
-|  |  |  |  |  |  |  |- 📜 ImageFlow.tsx
-|  |  |  |  |  |  |  |- 📜 ImageParametersStep.tsx
-|  |  |  |  |  |  |  |- 📜 ImageDatasetStep.tsx
-|  |  |  |  |  |  |  |- 📜 ImageReviewStep.tsx
-|  |  |  |  |  |  |  |- 📜 ImageTrainspace.tsx
-|  |  |  |  |  |  |- 📂 constants:
-|  |  |  |  |  |  |  |- 📜 imageConstants.ts
-|  |  |  |  |  |  |- 📂 types:
-|  |  |  |  |  |  |  |- 📜 imageTypes.ts
-|  |  |  |  |  |  |- 📂 redux:
-|  |  |  |  |  |  |  |- 📜 imageApi.ts
-|  |  |  |  |  |  |  |- 📜 imageActions.ts
-|  |  |  |  |  |  |- 📜 index.ts
-|  |  |  |  |  |- 📂 Tabular:
-|  |  |  |  |  |  |- 📂 components:
-|  |  |  |  |  |  |  |- 📜 TabularParametersStep.tsx
-|  |  |  |  |  |  |  |- 📜 TabularFlow.tsx
-|  |  |  |  |  |  |  |- 📜 TabularTrainspace.tsx
-|  |  |  |  |  |  |  |- 📜 TabularReviewStep.tsx
-|  |  |  |  |  |  |  |- 📜 TabularDatasetStep.tsx
-|  |  |  |  |  |  |- 📂 constants:
-|  |  |  |  |  |  |  |- 📜 tabularConstants.ts
-|  |  |  |  |  |  |- 📂 types:
-|  |  |  |  |  |  |  |- 📜 tabularTypes.ts
-|  |  |  |  |  |  |- 📂 redux:
-|  |  |  |  |  |  |  |- 📜 tabularActions.ts
-|  |  |  |  |  |  |  |- 📜 tabularApi.ts
-|  |  |  |  |  |  |- 📜 index.ts
-|  |  |  |  |- 📂 constants:
-|  |  |  |  |  |- 📜 trainConstants.ts
-|  |  |  |  |- 📂 types:
-|  |  |  |  |  |- 📜 trainTypes.ts
-|  |  |  |  |- 📂 redux:
-|  |  |  |  |  |- 📜 trainspaceApi.ts
-|  |  |  |  |  |- 📜 trainspaceSlice.ts
-|  |  |  |- 📂 LearnMod:
-|  |  |  |  |- 📜 FRQuestion.tsx
-|  |  |  |  |- 📜 Exercise.tsx
-|  |  |  |  |- 📜 ClassCard.tsx
-|  |  |  |  |- 📜 ImageComponent.tsx
-|  |  |  |  |- 📜 ModulesSideBar.tsx
-|  |  |  |  |- 📜 MCQuestion.tsx
-|  |  |  |  |- 📜 LearningModulesContent.tsx
-|  |  |  |- 📂 Feedback:
-|  |  |  |  |- 📂 redux:
-|  |  |  |  |  |- 📜 feedbackApi.ts
-|  |  |  |- 📂 OpenAi:
-|  |  |  |  |- 📜 openAiUtils.ts
-|  |  |  |- 📂 Dashboard:
-|  |  |  |  |- 📂 components:
-|  |  |  |  |  |- 📜 TrainDataGrid.tsx
-|  |  |  |  |  |- 📜 TrainBarChart.tsx
-|  |  |  |  |  |- 📜 TrainDoughnutChart.tsx
-|  |  |  |  |- 📂 redux:
-|  |  |  |  |  |- 📜 dashboardApi.ts
-|  |  |- 📂 common:
-|  |  |  |- 📂 components:
-|  |  |  |  |- 📜 EmailInput.tsx
-|  |  |  |  |- 📜 ClientOnlyPortal.tsx
-|  |  |  |  |- 📜 Footer.tsx
-|  |  |  |  |- 📜 TitleText.tsx
-|  |  |  |  |- 📜 NavBarMain.tsx
-|  |  |  |  |- 📜 Spacer.tsx
-|  |  |  |  |- 📜 DlpTooltip.tsx
-|  |  |  |  |- 📜 HtmlTooltip.tsx
-|  |  |  |- 📂 utils:
-|  |  |  |  |- 📜 dateFormat.ts
-|  |  |  |  |- 📜 firebase.ts
-|  |  |  |  |- 📜 dndHelpers.ts
-|  |  |  |- 📂 styles:
-|  |  |  |  |- 📜 globals.css
-|  |  |  |  |- 📜 Home.module.css
-|  |  |  |- 📂 redux:
-|  |  |  |  |- 📜 train.ts
-|  |  |  |  |- 📜 backendApi.ts
-|  |  |  |  |- 📜 userLogin.ts
-|  |  |  |  |- 📜 hooks.ts
-|  |  |  |  |- 📜 store.ts
 |  |  |- 📂 __tests__:
 |  |  |  |- 📂 common:
 |  |  |  |  |- 📂 components:
 |  |  |  |  |  |- 📜 TitleText.test.tsx
 |  |  |- 📂 backend_outputs:
+|  |  |  |- 📜 model.pkl
 |  |  |  |- 📜 my_deep_learning_model.onnx : Last ONNX file output
 |  |  |  |- 📜 model.pt : Last model.pt output
-|  |  |  |- 📜 model.pkl
+|  |  |- 📂 pages:
+|  |  |  |- 📂 train:
+|  |  |  |  |- 📜 [train_space_id].tsx
+|  |  |  |  |- 📜 metrics_to_charts.tsx
+|  |  |  |  |- 📜 index.tsx
+|  |  |  |- 📜 feedback.tsx
+|  |  |  |- 📜 dashboard.tsx
+|  |  |  |- 📜 about.tsx
+|  |  |  |- 📜 login.tsx
+|  |  |  |- 📜 learn.tsx
+|  |  |  |- 📜 LearnContent.tsx
+|  |  |  |- 📜 settings.tsx
+|  |  |  |- 📜 _document.tsx
+|  |  |  |- 📜 _app.tsx
+|  |  |  |- 📜 wiki.tsx
+|  |  |  |- 📜 forgot.tsx
+|  |  |- 📂 common:
+|  |  |  |- 📂 styles:
+|  |  |  |  |- 📜 globals.css
+|  |  |  |  |- 📜 Home.module.css
+|  |  |  |- 📂 utils:
+|  |  |  |  |- 📜 firebase.ts
+|  |  |  |  |- 📜 dateFormat.ts
+|  |  |  |  |- 📜 dndHelpers.ts
+|  |  |  |- 📂 components:
+|  |  |  |  |- 📜 HtmlTooltip.tsx
+|  |  |  |  |- 📜 Footer.tsx
+|  |  |  |  |- 📜 EmailInput.tsx
+|  |  |  |  |- 📜 NavBarMain.tsx
+|  |  |  |  |- 📜 ClientOnlyPortal.tsx
+|  |  |  |  |- 📜 DlpTooltip.tsx
+|  |  |  |  |- 📜 TitleText.tsx
+|  |  |  |  |- 📜 Spacer.tsx
+|  |  |  |- 📂 redux:
+|  |  |  |  |- 📜 store.ts
+|  |  |  |  |- 📜 backendApi.ts
+|  |  |  |  |- 📜 train.ts
+|  |  |  |  |- 📜 userLogin.ts
+|  |  |  |  |- 📜 hooks.ts
+|  |  |- 📂 features:
+|  |  |  |- 📂 OpenAi:
+|  |  |  |  |- 📜 openAiUtils.ts
+|  |  |  |- 📂 Dashboard:
+|  |  |  |  |- 📂 components:
+|  |  |  |  |  |- 📜 TrainBarChart.tsx
+|  |  |  |  |  |- 📜 TrainDataGrid.tsx
+|  |  |  |  |  |- 📜 TrainDoughnutChart.tsx
+|  |  |  |  |- 📂 redux:
+|  |  |  |  |  |- 📜 dashboardApi.ts
+|  |  |  |- 📂 Train:
+|  |  |  |  |- 📂 constants:
+|  |  |  |  |  |- 📜 trainConstants.ts
+|  |  |  |  |- 📂 types:
+|  |  |  |  |  |- 📜 trainTypes.ts
+|  |  |  |  |- 📂 components:
+|  |  |  |  |  |- 📜 TrainspaceLayout.tsx
+|  |  |  |  |  |- 📜 DatasetStepLayout.tsx
+|  |  |  |  |  |- 📜 CreateTrainspace.tsx
+|  |  |  |  |- 📂 redux:
+|  |  |  |  |  |- 📜 trainspaceApi.ts
+|  |  |  |  |  |- 📜 trainspaceSlice.ts
+|  |  |  |  |- 📂 features:
+|  |  |  |  |  |- 📂 Tabular:
+|  |  |  |  |  |  |- 📂 constants:
+|  |  |  |  |  |  |  |- 📜 tabularConstants.ts
+|  |  |  |  |  |  |- 📂 types:
+|  |  |  |  |  |  |  |- 📜 tabularTypes.ts
+|  |  |  |  |  |  |- 📂 components:
+|  |  |  |  |  |  |  |- 📜 TabularTrainspace.tsx
+|  |  |  |  |  |  |  |- 📜 TabularFlow.tsx
+|  |  |  |  |  |  |  |- 📜 TabularDatasetStep.tsx
+|  |  |  |  |  |  |  |- 📜 TabularReviewStep.tsx
+|  |  |  |  |  |  |  |- 📜 TabularParametersStep.tsx
+|  |  |  |  |  |  |- 📂 redux:
+|  |  |  |  |  |  |  |- 📜 tabularApi.ts
+|  |  |  |  |  |  |  |- 📜 tabularActions.ts
+|  |  |  |  |  |  |- 📜 index.ts
+|  |  |  |  |  |- 📂 Image:
+|  |  |  |  |  |  |- 📂 constants:
+|  |  |  |  |  |  |  |- 📜 imageConstants.ts
+|  |  |  |  |  |  |- 📂 types:
+|  |  |  |  |  |  |  |- 📜 imageTypes.ts
+|  |  |  |  |  |  |- 📂 components:
+|  |  |  |  |  |  |  |- 📜 ImageTrainspace.tsx
+|  |  |  |  |  |  |  |- 📜 ImageReviewStep.tsx
+|  |  |  |  |  |  |  |- 📜 ImageFlow.tsx
+|  |  |  |  |  |  |  |- 📜 ImageDatasetStep.tsx
+|  |  |  |  |  |  |  |- 📜 ImageParametersStep.tsx
+|  |  |  |  |  |  |- 📂 redux:
+|  |  |  |  |  |  |  |- 📜 imageApi.ts
+|  |  |  |  |  |  |  |- 📜 imageActions.ts
+|  |  |  |  |  |  |- 📜 index.ts
+|  |  |  |- 📂 LearnMod:
+|  |  |  |  |- 📜 MCQuestion.tsx
+|  |  |  |  |- 📜 Exercise.tsx
+|  |  |  |  |- 📜 LearningModulesContent.tsx
+|  |  |  |  |- 📜 ModulesSideBar.tsx
+|  |  |  |  |- 📜 ImageComponent.tsx
+|  |  |  |  |- 📜 ClassCard.tsx
+|  |  |  |  |- 📜 FRQuestion.tsx
+|  |  |  |- 📂 Feedback:
+|  |  |  |  |- 📂 redux:
+|  |  |  |  |  |- 📜 feedbackApi.ts
+|  |  |- 📜 GlobalStyle.ts
 |  |  |- 📜 next-env.d.ts
 |  |  |- 📜 iris.csv : Sample CSV data
-|  |  |- 📜 GlobalStyle.ts
 |  |  |- 📜 constants.ts
-|  |- 📜 tsconfig.json
-|  |- 📜 pnpm-lock.yaml
-|  |- 📜 package.json
-|  |- 📜 next.config.js
-|  |- 📜 jest.config.ts
+|  |- 📂 public:
+|  |  |- 📂 images:
+|  |  |  |- 📂 logos:
+|  |  |  |  |- 📂 dlp_branding:
+|  |  |  |  |  |- 📜 dlp-logo.png : DLP Logo, duplicate of files in public, but essential as the frontend can't read public
+|  |  |  |  |  |- 📜 dlp-logo.svg : DLP Logo, duplicate of files in public, but essential as the frontend can't read public
+|  |  |  |  |- 📜 flask-logo.png
+|  |  |  |  |- 📜 dsgt-logo-light.png
+|  |  |  |  |- 📜 dsgt-logo-white-back.png
+|  |  |  |  |- 📜 github.png
+|  |  |  |  |- 📜 dsgt-logo-dark.png
+|  |  |  |  |- 📜 pandas-logo.png
+|  |  |  |  |- 📜 python-logo.png
+|  |  |  |  |- 📜 pytorch-logo.png
+|  |  |  |  |- 📜 google.png
+|  |  |  |  |- 📜 aws-logo.png
+|  |  |  |  |- 📜 react-logo.png
+|  |  |  |- 📂 wiki_images:
+|  |  |  |  |- 📜 softmax_equation.png : PNG file of Softmax equation
+|  |  |  |  |- 📜 conv2d.gif
+|  |  |  |  |- 📜 tanh_plot.png
+|  |  |  |  |- 📜 dropout_diagram.png
+|  |  |  |  |- 📜 batchnorm_diagram.png
+|  |  |  |  |- 📜 maxpool2d.gif
+|  |  |  |  |- 📜 sigmoid_equation.png
+|  |  |  |  |- 📜 avgpool_maxpool.gif
+|  |  |  |  |- 📜 conv2d2.gif
+|  |  |  |  |- 📜 tanh_equation.png
+|  |  |  |- 📂 learn_mod_images:
+|  |  |  |  |- 📜 ReLUactivation.png
+|  |  |  |  |- 📜 lossExampleTable.png
+|  |  |  |  |- 📜 lossExampleEquation.png
+|  |  |  |  |- 📜 tanhactivation.png
+|  |  |  |  |- 📜 neuralnet.png
+|  |  |  |  |- 📜 binarystepactivation.png
+|  |  |  |  |- 📜 robotImage.jpg
+|  |  |  |  |- 📜 LeakyReLUactivation.png
+|  |  |  |  |- 📜 lossExample.png
+|  |  |  |  |- 📜 sigmoidactivation.png
+|  |  |  |  |- 📜 neuron.png
+|  |  |  |  |- 📜 sigmoidfunction.png
+|  |  |  |  |- 📜 neuronWithEquation.png
+|  |  |  |- 📜 demo_video.gif : GIF tutorial of a simple classification training session
+|  |  |- 📜 robots.txt
+|  |  |- 📜 index.html : Base HTML file that will be initially rendered
+|  |  |- 📜 dlp-logo.ico : DLP Logo
+|  |  |- 📜 manifest.json : Default React file for choosing icon based on
 |  |- 📜 next-env.d.ts
-|  |- 📜 .eslintignore
+|  |- 📜 package.json
+|  |- 📜 pnpm-workspace.yaml
 |  |- 📜 .eslintrc.json
+|  |- 📜 .env.example
+|  |- 📜 .eslintignore
+|  |- 📜 jest.config.ts
+|  |- 📜 pnpm-lock.yaml
+|  |- 📜 next.config.js
+|  |- 📜 tsconfig.json
 ```
 

@@ -7,64 +7,34 @@ on:
       - nextjs
       - prod-deploy
   pull_request:
-    paths:
-      - "training/**"
 
 jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
       #----------------------------------------------
-      #       check-out repo and set-up mamba env
+      #       check-out repo and set-up uv env
       #----------------------------------------------
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Setup Mamba
-        uses: conda-incubator/setup-miniconda@v2
+      # Cache is keyed on training/uv.lock; managed Python 3.9 is cached too.
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.0
         with:
-          miniforge-version: latest
-          use-mamba: true
-          activate-environment: dlp
-
-      - name: Cache Mamba env
-        id: cached-mamba-env
-        uses: actions/cache@v3
-        env:
-          # Increase this value to reset cache if etc/example-environment.yml has not changed
-          CACHE_NUMBER: 0
-        with:
-          path: /usr/share/miniconda3/envs/
-          key: mamba-${{ runner.os }}-${{env.CACHE_NUMBER }}-${{hashFiles('**/training/environment.yml') }}
-
-      - name: Update environment
-        run: mamba env update -n dlp -f
-          training/environment.yml
-        if: steps.cached-mamba-env.outputs.cache-hit != 'true'
-
-      #----------------------------------------------
-      #       load cached venv if cache exists
-      #----------------------------------------------
-      - name: Load cached venv
-        id: cached-poetry-dependencies
-        uses: actions/cache@v3
-        with:
-          path: /usr/share/miniconda3/envs/dlp
-          key: training-venv-${{ runner.os }}-${{ hashFiles('**/training/poetry.lock') }}
-          restore-keys: training-venv-${{ runner.os }}-
-
-      #---------------------------------------------------
-      #       install dependencies if cache does not exist
-      #---------------------------------------------------
+          version: "0.13.10" # same uv as training/Dockerfile
+          working-directory: training
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+          cache-python: true
 
       - name: Install dependencies
-        if: steps.cached-poetry-dependencies.outputs.cache-hit != 'true'
-        run: pwd && cd training && poetry install --no-interaction --no-root && poetry env info -p
-        shell: bash -el {0}
+        working-directory: training
+        run: uv sync --frozen
 
-      - name: Add Poetry env to PATH
-        run: cd training && echo "$(poetry env info --path)/bin" >> $GITHUB_PATH
-        shell: bash -el {0}
+      # So Pyright resolves imports against the project's venv
+      - name: Add venv to PATH
+        run: echo "$GITHUB_WORKSPACE/training/.venv/bin" >> "$GITHUB_PATH"
       #----------------------------------------------
       #       pyright static checker
       #----------------------------------------------
@@ -81,12 +51,13 @@ jobs:
       - uses: rickstaa/action-black@v1
         id: action_black
         with:
-          black_args: "."
+          black_args: "training backend"
 
-      - uses: stefanzweifel/git-auto-commit-action@v4
+      - uses: stefanzweifel/git-auto-commit-action@v7
         if: steps.action_black.outputs.is_formatted == 'true'
         with:
           commit_message: ":art: Format Python code with psf/black"
+          file_pattern: "*.py"
           commit_options: "--no-verify"
           commit_user_name: github-actions
           commit_user_email: ghaction@github.com
@@ -96,63 +67,31 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       #----------------------------------------------
-      #       check-out repo and set-up mamba env
+      #       check-out repo and set-up uv env
       #----------------------------------------------
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Setup Mamba
-        uses: conda-incubator/setup-miniconda@v2
+      # Cache is keyed on training/uv.lock; managed Python 3.9 is cached too.
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.0
         with:
-          miniforge-version: latest
-          use-mamba: true
-          activate-environment: dlp
+          version: "0.13.10" # same uv as training/Dockerfile
+          working-directory: training
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+          cache-python: true
 
-      - name: Cache Mamba env
-        id: cached-mamba-env
-        uses: actions/cache@v3
-        env:
-          # Increase this value to reset cache if etc/example-environment.yml has not changed
-          CACHE_NUMBER: 0
-        with:
-          path: /usr/share/miniconda3/envs/
-          key: mamba-${{ runner.os }}-${{env.CACHE_NUMBER }}-${{hashFiles('**/training/environment.yml') }}
-
-      - name: Update environment
-        run: mamba env update -n dlp -f
-          training/environment.yml
-        if: steps.cached-mamba-env.outputs.cache-hit != 'true'
-
-      #----------------------------------------------
-      #       load cached venv if cache exists
-      #----------------------------------------------
-
-      - name: Load cached venv
-        id: cached-poetry-dependencies
-        uses: actions/cache@v3
-        with:
-          path: /usr/share/miniconda3/envs/dlp
-          key: training-venv-${{ runner.os }}-${{ hashFiles('**/training/poetry.lock') }}
-          restore-keys: training-venv-${{ runner.os }}-
-
-      #----------------------------------------------
-      # install dependencies if cache does not exist
-      #----------------------------------------------
       - name: Install dependencies
-        if: steps.cached-poetry-dependencies.outputs.cache-hit != 'true'
-        run: cd training && poetry install --no-interaction --no-root
-        shell: bash -el {0}
-
-      - name: Add Poetry env to PATH
-        run: cd training && echo "$(poetry env info --path)/bin" >> $GITHUB_PATH
-        shell: bash -el {0}
+        working-directory: training
+        run: uv sync --frozen
       #----------------------------------------------
       #       run test suite
       #----------------------------------------------
       - name: Run tests with moto
-        run: |
-          export AWS_ACCESS_KEY_ID=testing
-          export AWS_SECRET_ACCESS_KEY=testing
-          export AWS_DEFAULT_REGION=us-west-2
-          cd training && poetry run pytest tests
-        shell: bash -el {0}
+        working-directory: training
+        env:
+          AWS_ACCESS_KEY_ID: testing
+          AWS_SECRET_ACCESS_KEY: testing
+          AWS_DEFAULT_REGION: us-west-2
+        run: uv run --frozen pytest tests
