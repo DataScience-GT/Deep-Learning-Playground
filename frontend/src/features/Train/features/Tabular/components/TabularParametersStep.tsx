@@ -25,6 +25,8 @@ import { ParameterData, TrainspaceData } from "../types/tabularTypes";
 
 import { useLazyGetColumnsFromDatasetQuery } from "@/features/Train/redux/trainspaceApi";
 import "reactflow/dist/style.css";
+import { toast } from "react-toastify";
+import { expectedOutputSize } from "../utils/trainRequest";
 import TabularFlow from "./TabularFlow";
 
 const TabularParametersStep = ({
@@ -76,10 +78,18 @@ const TabularParametersStep = ({
   useEffect(() => {
     setIsModified(isDirty);
   }, [isDirty]);
+  const [layers, setLayers] = React.useState<ParameterData["layers"]>([]);
+  const [layerErrors, setLayerErrors] = React.useState<string[]>([]);
   if (!trainspace) return null;
   const targetCol = watch("targetCol");
   const features = watch("features");
-  const [layers, setLayers] = React.useState<ParameterData["layers"]>([]);
+  const outputSize = expectedOutputSize(
+    watch("problemType"),
+    watch("criterion"),
+    trainspace.datasetData.isDefaultDataset
+      ? trainspace.datasetData.name
+      : undefined
+  );
 
   return (
     <Stack spacing={3}>
@@ -277,9 +287,20 @@ const TabularParametersStep = ({
         />
       </FormControl>
       <Paper>
-        <TabularFlow setLayers={setLayers} />
+        <TabularFlow
+          setLayers={(newLayers, errors) => {
+            setLayers(newLayers);
+            setLayerErrors(errors);
+          }}
+          inputSize={features.length}
+          outputSize={outputSize}
+        />
       </Paper>
       {renderStepperButtons((trainspaceData) => {
+        if (layerErrors.length > 0) {
+          toast.error(layerErrors[0]);
+          return;
+        }
         setValue("layers", layers);
         handleSubmit((data) => {
           dispatch(

@@ -1,6 +1,7 @@
 import HtmlTooltip from "@/common/components/HtmlTooltip";
 import InfoIcon from "@mui/icons-material/Info";
 import {
+  Alert,
   Button,
   Card,
   Divider,
@@ -9,7 +10,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import React, { useEffect } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import ReactFlow, {
   Background,
   BackgroundVariant,
@@ -19,6 +20,8 @@ import ReactFlow, {
   Node,
   NodeTypes,
   Position,
+  ReactFlowInstance,
+  XYPosition,
   addEdge,
   useEdgesState,
   useNodesState,
@@ -30,16 +33,27 @@ import {
   STEP_SETTINGS,
 } from "../constants/tabularConstants";
 import { ParameterData } from "../types/tabularTypes";
+import { inferArchitecture } from "../utils/trainRequest";
 import assert from "assert";
 import { nanoid } from "nanoid/non-secure";
-import { toast } from "react-toastify";
 
 interface TabularFlowProps {
-  setLayers?: (layers: ParameterData["layers"]) => void;
+  setLayers?: (layers: ParameterData["layers"], errors: string[]) => void;
+  /** Number of feature columns, i.e. the width going into the first layer. */
+  inputSize: number;
+  /** Width the last layer must output, when known. */
+  outputSize?: number;
 }
 
+const DRAG_TYPE = "application/dlp-layer";
+const EDGE_LABEL_STYLE = { fontSize: 16, fontWeight: 600 };
+const showWidth = (width: number | undefined) =>
+  width !== undefined && Number.isInteger(width) && width > 0
+    ? String(width)
+    : "?";
+
 export default function TabularFlow(props: TabularFlowProps) {
-  const { setLayers } = props;
+  const { setLayers, inputSize, outputSize } = props;
 
   const initialNodes: Node<LayerNodeData>[] = [
     ROOT_NODE,
@@ -48,7 +62,7 @@ export default function TabularFlow(props: TabularFlowProps) {
       type: "textUpdater",
       position: {
         x: DEFAULT_X_POSITION,
-        y: (i + 1) * 100,
+        y: (i + 1) * 130,
       },
       data: {
         label: STEP_SETTINGS.PARAMETERS.layers[layer.value].label,
@@ -62,47 +76,44 @@ export default function TabularFlow(props: TabularFlowProps) {
 
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
+  const [flow, setFlow] = useState<ReactFlowInstance>();
+
+  const { chain, cycle } = useMemo(
+    () => followChain(nodes, edges),
+    [nodes, edges]
+  );
+  const architecture = useMemo(
+    () =>
+      inferArchitecture(
+        chain.map((link) => link.layer),
+        inputSize,
+        outputSize
+      ),
+    [chain, inputSize, outputSize]
+  );
+  const errors = cycle
+    ? ["The layers form a loop. Remove one of the connections."]
+    : architecture.errors;
 
   useEffect(() => {
-    if (setLayers) {
-      const layers = handleExportLayers();
-      setLayers(layers);
-    }
-  }, [nodes, edges]);
+    setLayers?.(architecture.layers, errors);
+  }, [architecture, cycle]);
 
-  function handleExportLayers(): ParameterData["layers"] {
-    const layers: ParameterData["layers"] = [];
-    const visited = new Set<string>(["root"]);
-
-    const directedEdges: Record<string, Node<LayerNodeData>> = {};
-    edges.forEach((edge) => {
-      const sourceNode = nodes.find((node) => node.id === edge.source);
-      const targetNode = nodes.find((node) => node.id === edge.target);
-      if (sourceNode && targetNode) {
-        directedEdges[sourceNode.id] = targetNode;
-      }
-    });
-
-    let nextNode = directedEdges["root"];
-
-    // appending all layers from the graph
-    while (nextNode) {
-      assert(nextNode.data.value !== "root");
-
-      if (visited.has(nextNode.id)) {
-        toast.error("Cycle detected in layers");
-        return layers;
-      }
-      visited.add(nextNode.id);
-      layers.push({
-        value: nextNode.data.value,
-        parameters: nextNode.data.parameters || [],
-      });
-      nextNode = directedEdges[nextNode.id];
-    }
-
-    return layers;
-  }
+  // Each connector shows how many values flow through it, so a Linear layer
+  // only asks for its output size.
+  const labeledEdges = useMemo(() => {
+    const labels = new Map(
+      chain.map((link, i) => [
+        link.edgeId,
+        showWidth(i === 0 ? inputSize : architecture.widths[i - 1]),
+      ])
+    );
+    return edges.map((edge) =>
+      labels.has(edge.id)
+        ? { ...edge, label: labels.get(edge.id), labelStyle: EDGE_LABEL_STYLE }
+        : edge
+    );
+  }, [edges, chain, architecture, inputSize]);
 
   function onChange(args: OnChangeArgs) {
     setNodes((nds) =>
@@ -110,10 +121,30 @@ export default function TabularFlow(props: TabularFlowProps) {
         if (node.id !== args.id) return node;
         if (!node.data.parameters) return node;
 
-        node.data.parameters[args.parameterIndex] = args.newValue;
-        return node;
+        const parameters = node.data.parameters.slice();
+        parameters[args.parameterIndex] = args.newValue;
+        return { ...node, data: { ...node.data, parameters } };
       })
     );
+  }
+
+  function addLayer(value: ALL_LAYERS, position: XYPosition) {
+    setNodes((cur) => [
+      ...cur,
+      {
+        id: `${value}-${nanoid()}`,
+        type: "textUpdater",
+        position: position,
+        data: {
+          label: STEP_SETTINGS.PARAMETERS.layers[value].label,
+          value: value,
+          onChange: onChange,
+          parameters: STEP_SETTINGS.PARAMETERS.layers[value].parameters.map(
+            (param) => ("default" in param ? param.default : 0)
+          ),
+        },
+      },
+    ]);
   }
 
   return (
@@ -134,47 +165,74 @@ export default function TabularFlow(props: TabularFlowProps) {
                 key={value}
                 variant="outlined"
                 color="primary"
-                onClick={() => {
-                  setNodes((cur) => [
-                    ...cur,
-                    {
-                      id: `${value}-${nanoid()}`,
-                      type: "textUpdater",
-                      position: {
-                        x: DEFAULT_X_POSITION,
-                        y: Math.random() * 50,
-                      },
-                      data: {
-                        label: STEP_SETTINGS.PARAMETERS.layers[value].label,
-                        value: value,
-                        onChange: onChange,
-                        parameters: STEP_SETTINGS.PARAMETERS.layers[
-                          value
-                        ].parameters.map(() => 0),
-                      },
-                    },
-                  ]);
+                draggable
+                onDragStart={(e) => {
+                  e.dataTransfer.setData(DRAG_TYPE, value);
+                  e.dataTransfer.effectAllowed = "move";
                 }}
+                onClick={() =>
+                  addLayer(value, {
+                    x: DEFAULT_X_POSITION,
+                    y: Math.random() * 50,
+                  })
+                }
               >
                 {value}
               </Button>
             ))}
           </Stack>
+          <Typography variant="body2">
+            Drag a layer onto the canvas (or click it), then connect it from
+            Start.
+          </Typography>
         </Stack>
       </Paper>
       <div style={{ width: "100%", height: 500 }}>
         <ReactFlow
           nodes={nodes}
-          edges={edges}
+          edges={labeledEdges}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onConnect={(params) => setEdges((eds) => addEdge(params, eds))}
           nodeTypes={nodeTypes}
+          onInit={setFlow}
+          fitView
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "move";
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            const value = e.dataTransfer.getData(DRAG_TYPE) as ALL_LAYERS;
+            // Only our own layer names; ignores anything else dropped here.
+            if (!flow || !STEP_SETTINGS.PARAMETERS.layerValues.includes(value))
+              return;
+            const bounds = e.currentTarget.getBoundingClientRect();
+            addLayer(
+              value,
+              flow.project({
+                x: e.clientX - bounds.left,
+                y: e.clientY - bounds.top,
+              })
+            );
+          }}
         >
           <Controls />
           <Background gap={12} size={1} variant={BackgroundVariant.Dots} />
         </ReactFlow>
       </div>
+      <Stack spacing={1} padding={2}>
+        <Typography>
+          {`Input: ${showWidth(inputSize)} features → Output: ${showWidth(
+            architecture.widths[architecture.widths.length - 1]
+          )} values${outputSize ? ` (needs ${outputSize})` : ""}`}
+        </Typography>
+        {errors.map((error) => (
+          <Alert severity="warning" key={error}>
+            {error}
+          </Alert>
+        ))}
+      </Stack>
     </>
   );
 }
@@ -227,23 +285,25 @@ function TextUpdaterNode(props: TextUpdaterNodeProps) {
                 spacing={2}
                 divider={<Divider orientation="vertical" flexItem />}
               >
-                {layer.parameters.map((parameter, index) => (
-                  <TextField
-                    onBlur={(e) =>
-                      data.onChange({
-                        id: id,
-                        newValue: Number(e.target.value),
-                        parameterIndex: index,
-                      })
-                    }
-                    key={index}
-                    label={parameter.label}
-                    defaultValue={data.parameters?.[index]}
-                    size="small"
-                    type={parameter.type}
-                    required
-                  />
-                ))}
+                {layer.parameters.map((parameter, index) =>
+                  "inferred" in parameter ? null : (
+                    <TextField
+                      onChange={(e) =>
+                        data.onChange({
+                          id: id,
+                          newValue: Number(e.target.value),
+                          parameterIndex: index,
+                        })
+                      }
+                      key={index}
+                      label={parameter.label}
+                      defaultValue={data.parameters?.[index] || ""}
+                      size="small"
+                      type={parameter.type}
+                      required
+                    />
+                  )
+                )}
               </Stack>
             </Stack>
           </Stack>
@@ -310,4 +370,30 @@ function createInitialEdges(): Edge[] {
     });
   }
   return edges;
+}
+
+/** Follows connections from Start, one edge per node (the last one wins). */
+function followChain(nodes: Node<LayerNodeData>[], edges: Edge[]) {
+  const nextEdge: Record<string, Edge> = {};
+  edges.forEach((edge) => {
+    nextEdge[edge.source] = edge;
+  });
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const visited = new Set<string>(["root"]);
+  const chain: { layer: ParameterData["layers"][number]; edgeId: string }[] =
+    [];
+
+  let edge = nextEdge["root"];
+  while (edge) {
+    const node = byId.get(edge.target);
+    if (!node || node.data.value === "root") break;
+    if (visited.has(node.id)) return { chain: chain, cycle: true };
+    visited.add(node.id);
+    chain.push({
+      layer: { value: node.data.value, parameters: node.data.parameters ?? [] },
+      edgeId: edge.id,
+    });
+    edge = nextEdge[node.id];
+  }
+  return { chain: chain, cycle: false };
 }
