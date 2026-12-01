@@ -1,4 +1,7 @@
-import { DEFAULT_LAYERS } from "@/features/Train/features/Tabular/constants/tabularConstants";
+import {
+  DEFAULT_LAYERS,
+  STEP_SETTINGS,
+} from "@/features/Train/features/Tabular/constants/tabularConstants";
 import { TrainspaceData } from "@/features/Train/features/Tabular/types/tabularTypes";
 import {
   expectedOutputSize,
@@ -80,6 +83,46 @@ describe("inferArchitecture", () => {
       ])[0]
     ).toMatch(/-1 or 1/);
     expect(inferArchitecture([], 0).errors).toHaveLength(2);
+  });
+
+  it("says which layers the problems are on, so they can be outlined in red", () => {
+    const badLayers = (layers: Parameters<typeof inferArchitecture>[0]) =>
+      inferArchitecture(layers, 4, 3).badLayers;
+    expect(badLayers(DEFAULT_LAYERS.IRIS)).toEqual([]);
+    // A bad size is on its own layer.
+    expect(
+      badLayers([
+        { value: "LINEAR", parameters: [0, 10] },
+        { value: "RELU", parameters: [] },
+        { value: "LINEAR", parameters: [0, 0] },
+      ])
+    ).toEqual([2]);
+    // A wrong output size is on the last Linear, even with layers after it.
+    expect(
+      badLayers([
+        { value: "LINEAR", parameters: [0, 5] },
+        { value: "SOFTMAX", parameters: [-1] },
+      ])
+    ).toEqual([0]);
+  });
+});
+
+describe("expectedOutputSize", () => {
+  it("needs one value for regression and binary loss, one per class otherwise", () => {
+    expect(expectedOutputSize("REGRESSION", "MSELOSS", "DIABETES")).toBe(1);
+    expect(expectedOutputSize("CLASSIFICATION", "BCELOSS", "IRIS")).toBe(1);
+    expect(expectedOutputSize("CLASSIFICATION", "CELOSS", "IRIS")).toBe(3);
+    expect(expectedOutputSize("CLASSIFICATION", "CELOSS", "WINE")).toBe(3);
+    // Uploaded data: the class count isn't known, so it isn't checked.
+    expect(expectedOutputSize("CLASSIFICATION", "CELOSS")).toBeUndefined();
+  });
+});
+
+describe("optimizers", () => {
+  it("only offers names the worker knows (OPTIMIZER_MAPPING in training/)", () => {
+    expect(
+      STEP_SETTINGS.PARAMETERS.optimizers.map((option) => option.value)
+    ).toEqual(["SGD", "ADAM"]);
   });
 });
 

@@ -10,6 +10,8 @@ export interface Architecture {
   widths: number[];
   /** Problems that would make training fail. Empty means OK to send. */
   errors: string[];
+  /** Positions in the chain of the layers those problems are on. */
+  badLayers: number[];
 }
 
 /** How many values the last layer must output, or undefined if unknown. */
@@ -33,6 +35,7 @@ export function inferArchitecture(
   outputSize?: number
 ): Architecture {
   const errors: string[] = [];
+  const badLayers = new Set<number>();
   if (inputSize < 1) errors.push("Pick at least one feature column.");
   if (chain.length === 0) errors.push("Connect at least one layer to Start.");
 
@@ -48,9 +51,11 @@ export function inferArchitecture(
         errors.push(
           `${name} must be a whole number from ${param.min} to ${param.max}.`
         );
+        badLayers.add(i);
       } else if (param.label === "Dimension" && value !== -1 && value !== 1) {
         // Tabular batches are (rows, values); dim 0 would normalize across rows.
         errors.push(`${name} must be -1 or 1 for tabular data.`);
+        badLayers.add(i);
       }
       return value;
     });
@@ -68,8 +73,17 @@ export function inferArchitecture(
     errors.push(
       `The model outputs ${width} values but this problem needs ${outputSize}. Set the last Linear layer's Output Size to ${outputSize}.`
     );
+    // The last Linear sets the output size; with none, the last layer.
+    const lastLinear = chain.map((layer) => layer.value).lastIndexOf("LINEAR");
+    if (chain.length > 0)
+      badLayers.add(lastLinear >= 0 ? lastLinear : chain.length - 1);
   }
-  return { layers, widths, errors };
+  return {
+    layers: layers,
+    widths: widths,
+    errors: errors,
+    badLayers: Array.from(badLayers).sort((a, b) => a - b),
+  };
 }
 
 /** The body Django's POST /api/tabular expects (TabularParams in training/). */
