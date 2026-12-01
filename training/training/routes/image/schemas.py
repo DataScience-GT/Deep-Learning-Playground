@@ -1,10 +1,8 @@
-from typing import Any, Literal, Optional
+from typing import Literal, Optional
 from ninja import Schema
 
-
-class LayerParams(Schema):
-    value: str
-    parameters: list[Any]
+# same layer format as tabular (one class, so DLModel accepts both)
+from training.routes.tabular.schemas import LayerParams
 
 
 class ImageParams(Schema):

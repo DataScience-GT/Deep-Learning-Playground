@@ -23,6 +23,13 @@ class EpochResult:
 T = TypeVar("T", bound=EpochResult)
 
 
+def _epoch_size(loader: DataLoader) -> int:
+    """Number of samples one pass over `loader` sees (for accuracy)."""
+    size = len(loader.dataset)  # type: ignore[arg-type]
+    batch_size = loader.batch_size or 1
+    return (size // batch_size) * batch_size if loader.drop_last else size
+
+
 class Trainer(Iterator[T]):
     def __init__(
         self,
@@ -48,10 +55,15 @@ class Trainer(Iterator[T]):
             raise Exception("test_loader batch_size cannot be None")
         self.num_train_batches = len(train_loader)
         # total number of data points used for training per epoch
-        self.epoch_train_size = train_loader.batch_size * self.num_train_batches
+        self.epoch_train_size = _epoch_size(train_loader)
         self.num_test_batches = len(test_loader)
         # total number of data points used for testing per epoch
-        self.epoch_test_size = test_loader.batch_size * self.num_test_batches
+        self.epoch_test_size = _epoch_size(test_loader)
+        if self.num_train_batches == 0 or self.num_test_batches == 0:
+            raise ValueError(
+                "Not enough data for this batch size: try a smaller batch size "
+                "or a test size between 0.1 and 0.5."
+            )
 
     def _train_init(self):
         self._epoch_batch_loss = 0  # cumulative training/testing loss per epoch
@@ -218,8 +230,11 @@ class ClassificationTrainer(Trainer[ClassificationEpochResult]):
         # currently only preserving the prediction array and label array for the last epoch for
         # confusion matrix calculation
         if self.curr_epoch == self.epochs - 1:
-            self.y_pred_last_epoch.append(self._test_pred.detach().numpy().squeeze())
-            self.labels_last_epoch.append(labels.detach().numpy().squeeze())
+            # (batch, classes) and (batch,), whatever the batch size; squeeze()
+            # broke a batch of 1 and np.array() broke a short last batch
+            pred = self._test_pred.detach().numpy()
+            self.y_pred_last_epoch.append(pred.reshape(pred.shape[0], -1))
+            self.labels_last_epoch.append(labels.detach().numpy().reshape(-1))
         self._test_correct += self.compute_correct(self._test_pred, labels)
 
     def _test_end(self):
@@ -236,40 +251,28 @@ class ClassificationTrainer(Trainer[ClassificationEpochResult]):
             self._test_accuracy,
         )
 
-    def generate_confusion_matrix(self):
-        label = []
-        y_pred = []
+    def _last_epoch_predictions(self) -> tuple[np.ndarray, np.ndarray]:
+        """Test-set predictions (n, classes) and labels (n,) from the last
+        epoch, joined across batches of any size."""
+        y_pred = np.concatenate(self.y_pred_last_epoch, axis=0)
+        labels = np.concatenate(self.labels_last_epoch, axis=0).astype(int)
+        return y_pred, labels
 
-        label = np.array(self.labels_last_epoch).flatten()
-        for batch in self.y_pred_last_epoch:
-            y_pred = np.concatenate(
-                (y_pred, np.argmax(batch, axis=1)), axis=None
-            )  # flatten and concatenate
-        categoryList = np.arange(0, len(self.y_pred_last_epoch[0][0])).tolist()
-        return confusion_matrix(label, y_pred, labels=categoryList)
+    def generate_confusion_matrix(self):
+        y_pred, labels = self._last_epoch_predictions()
+        categoryList = list(range(y_pred.shape[1]))
+        return confusion_matrix(labels, y_pred.argmax(axis=1), labels=categoryList)
 
     def generate_AUC_ROC_CURVE(self) -> list[tuple[list[float], list[float], float]]:
-        label_list = []
-        y_preds_list = []
+        y_pred, labels = self._last_epoch_predictions()
         plot_data = []
-
-        # generating a numerical category list for confusion matrix axis labels, and setting up the y_preds_list and label_list for each category
-        category_list = np.arange(0, len(self.y_pred_last_epoch[0][0])).tolist()
-        labels_last_epoch = np.array(self.labels_last_epoch).flatten()
-        label_list = np.zeros((len(self.category_list), len(labels_last_epoch)))
-
-        for i in range(len(labels_last_epoch)):
-            label_list[int(labels_last_epoch[i])][i] = 1
-
-        y_preds_list = np.transpose(np.concatenate(np.array(self.y_pred_last_epoch)))
-
-        for i in range(len(category_list)):
-            pred_prob = np.array(y_preds_list[i])
-            y_test = label_list[i]
-            fpr, tpr, _ = roc_curve(y_test, pred_prob)
-            auc = roc_auc_score(y_test, pred_prob)
+        # one-vs-rest curve per class
+        for i in range(y_pred.shape[1]):
+            y_test = (labels == i).astype(int)
+            fpr, tpr, _ = roc_curve(y_test, y_pred[:, i])
+            auc = roc_auc_score(y_test, y_pred[:, i])
             # this data will be sent to frontend to make interactive plotly graph
-            plot_data.append((fpr.tolist(), tpr.tolist(), auc))
+            plot_data.append((fpr.tolist(), tpr.tolist(), float(auc)))
         return plot_data
 
 
