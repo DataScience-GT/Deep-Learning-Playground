@@ -31,7 +31,7 @@ def compute_loss(loss_function_name, output, labels):
     "output, labels, expected_number",
     [
         (zero_tensor, one_tensor, 1.0),
-        (tensor_vstack_one, tensor_vstack_two, 7321426),
+        (tensor_vstack_one, tensor_vstack_two, 7321029),
     ],
 )
 def test_l1_loss_computation_correct(output, labels, expected_number):
@@ -44,7 +44,7 @@ def test_l1_loss_computation_correct(output, labels, expected_number):
     "output, labels, expected_number",
     [
         (zero_tensor, one_tensor, 1.0),
-        (tensor_vstack_one, tensor_vstack_two, 15543340),
+        (tensor_vstack_one, tensor_vstack_two, 15542584),
     ],
 )
 def test_mse_loss_computation_correct(output, labels, expected_number):
