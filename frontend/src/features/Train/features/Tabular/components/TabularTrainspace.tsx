@@ -20,6 +20,7 @@ import { useTrainTabularMutation } from "../redux/tabularApi";
 import { useRouter } from "next/router";
 import { removeTrainspaceData } from "@/features/Train/redux/trainspaceSlice";
 import { useCreateTrainspaceMutation } from "@/features/Train/redux/trainspaceApi";
+import { toast } from "react-toastify";
 
 const TabularTrainspace = () => {
   const trainspace = useAppSelector(
@@ -124,7 +125,14 @@ const TrainspaceStepInner = ({
           dispatch(removeTrainspaceData());
         });
       };
-      inner();
+      inner().catch((error: { data?: { message?: string } }) => {
+        // Django's 400/404 bodies carry a message; a dead backend has none.
+        toast.error(
+          error?.data?.message ??
+            "Could not start training. Is the backend running?"
+        );
+        setIsButtonClicked(false);
+      });
     }
   }, [trainspace]);
 
