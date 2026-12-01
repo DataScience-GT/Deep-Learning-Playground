@@ -59,9 +59,21 @@ class SklearnDatasetCreator(TrainTestDatasetCreator):
     ) -> None:
         super().__init__()
         self._category_list = category_list
+        # The split always mixes rows; shuffle=False now means "the same split
+        # every run" (fixed seed). It used to mean "the last rows are the test
+        # set", but the built-in datasets are sorted by class, so Iris and Wine
+        # got a test set with a single class and the AUC/ROC chart crashed.
+        # Classification splits are stratified so every class is in both sets.
         self._X_train, self._X_test, self._y_train, self._y_test = cast(
             tuple[pd.DataFrame, pd.DataFrame, pd.Series, pd.Series],
-            train_test_split(X, y, test_size=test_size, shuffle=shuffle),
+            train_test_split(
+                X,
+                y,
+                test_size=test_size,
+                shuffle=True,
+                random_state=None if shuffle else 0,
+                stratify=y if category_list is not None else None,
+            ),
         )
         # Put every feature on the same scale (mean 0, std 1), fitted on the
         # training split only. Without this, columns with large values (Wine's

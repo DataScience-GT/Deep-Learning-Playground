@@ -1,9 +1,10 @@
 import datetime
 from typing import Literal, Optional
 
-from ninja import Schema
+from ninja import Field, Schema
 
 from training.core.celery.train_types import TRAIN_STATUS, DetailedTrainResultsData
+from training.trainspace.models import NAME_MAX_LENGTH
 
 
 class DatasetData(Schema):
@@ -14,7 +15,7 @@ class DatasetData(Schema):
 
 
 class CreateTrainspaceRequest(Schema):
-    name: str
+    name: str = Field(..., max_length=NAME_MAX_LENGTH)  # longer -> 422
     data_source: Literal["TABULAR"]  # demo scope: tabular only
     dataset_data: DatasetData
     # review_data may be sent; unknown fields are ignored

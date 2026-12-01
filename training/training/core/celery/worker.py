@@ -25,7 +25,7 @@ from training.core.celery.train_types import (
     DetailedTrainResultsData,
     TrainResultsData,
 )
-from training.trainspace.models import Trainspace, parse_trainspace_id
+from training.trainspace.models import update_owned_trainspace
 
 from training import celeryconfig
 
@@ -33,25 +33,38 @@ celery_app = Celery("celery")
 celery_app.config_from_object(celeryconfig)
 
 
+# Every write below is filtered by trainspace ID *and* owner uid, so a task can
+# never change a trainspace that belongs to someone else.
+
+
 def setTrainspaceStatus(
-    trainspace_id: str, status: str, error: Optional[str] = None
+    trainspace_id: str, uid: str, status: str, error: Optional[str] = None
 ) -> None:
-    pk = parse_trainspace_id(trainspace_id)
-    if pk is not None:
-        Trainspace.objects.filter(pk=pk).update(status=status, error=error)
+    update_owned_trainspace(trainspace_id, uid, status=status, error=error)
 
 
 def saveDetailedTrainResultsData(
     detailedTrainResultsData: DetailedTrainResultsData,
 ) -> None:
-    pk = parse_trainspace_id(detailedTrainResultsData.basic_info.trainspaceId)
-    if pk is None:
-        return
-    Trainspace.objects.filter(pk=pk).update(
+    basic_info = detailedTrainResultsData.basic_info
+    update_owned_trainspace(
+        basic_info.trainspaceId,
+        basic_info.uid,
         status="SUCCESS",
         error=None,
         results=json.loads(detailedTrainResultsData.json()),
     )
+
+
+def runAndRecord(trainspace_id: str, uid: str, train) -> None:
+    """TRAINING -> run `train()` -> save results (SUCCESS), or ERROR with the
+    exception's message if anything fails."""
+    setTrainspaceStatus(trainspace_id, uid, "TRAINING")
+    try:
+        saveDetailedTrainResultsData(train())
+    except Exception as e:
+        setTrainspaceStatus(trainspace_id, uid, "ERROR", str(e) or type(e).__name__)
+        raise
 
 
 def collectTrainingResults(trainer, basic_info, is_classification):
@@ -156,18 +169,20 @@ def trainTabular(tabularParams: TabularParams, uid: str) -> DetailedTrainResults
     )
     if tabularParams.problem_type == "REGRESSION":
         dataCreator.standardizeTarget()
+    # drop_last=False: a batch size larger than the test split used to leave
+    # zero test batches (division by zero); now the last partial batch counts.
     train_loader = DataLoader(
         dataCreator.createTrainDataset(),
         batch_size=tabularParams.batch_size,
         shuffle=False,
-        drop_last=True,
+        drop_last=False,
     )
 
     test_loader = DataLoader(
         dataCreator.createTestDataset(),
         batch_size=tabularParams.batch_size,
         shuffle=False,
-        drop_last=True,
+        drop_last=False,
     )
 
     model = DLModel.fromLayerParamsList(tabularParams.user_arch)
@@ -214,20 +229,18 @@ def raiseIfLossDiverged(detailedTrainResultsData: DetailedTrainResultsData) -> N
 @celery_app.task(name="tabularTrainTask")
 def tabularTrainTask(input: dict, uid: str):
     tabularParams = TabularParams(**input)
-    setTrainspaceStatus(tabularParams.trainspace_id, "TRAINING")
-    try:
-        detailedTrainResultsData = trainTabular(tabularParams, uid)
-        saveDetailedTrainResultsData(detailedTrainResultsData)
-    except Exception as e:
-        setTrainspaceStatus(
-            tabularParams.trainspace_id, "ERROR", str(e) or type(e).__name__
-        )
-        raise
+    runAndRecord(
+        tabularParams.trainspace_id, uid, lambda: trainTabular(tabularParams, uid)
+    )
 
 
 @celery_app.task(name="imageTrainTask")
 def imageTrainTask(input: dict, uid: str):
     imageParams = ImageParams(**input)
+    runAndRecord(imageParams.trainspace_id, uid, lambda: trainImage(imageParams, uid))
+
+
+def trainImage(imageParams: ImageParams, uid: str) -> DetailedTrainResultsData:
     basic_info = TrainResultsData(
         **{
             "name": imageParams.name,
@@ -239,24 +252,22 @@ def imageTrainTask(input: dict, uid: str):
         }
     )
 
-    if imageParams.default:
-        dataCreator = ImageDefaultDatasetCreator.fromDefault(imageParams.default)
-        train_loader = dataCreator.createTrainDataset()
-        test_loader = dataCreator.createTestDataset()
-        model = DLModel.fromLayerParamsList(imageParams.user_arch)
-        optimizer = getOptimizer(model, imageParams.optimizer_name, 0.05)
-        criterionHandler = getCriterionHandler(imageParams.criterion)
-        if imageParams.problem_type == "CLASSIFICATION":
-            trainer = ClassificationTrainer(
-                train_loader,
-                test_loader,
-                model,
-                optimizer,
-                criterionHandler,
-                imageParams.epochs,
-                dataCreator.getCategoryList(),
-            )
-            detailedTrainResultsData = collectTrainingResults(trainer, basic_info, True)
+    if not imageParams.default:
+        raise ValueError("Only default datasets are supported")
 
-            # save detailedTrainResultsData
-            saveDetailedTrainResultsData(detailedTrainResultsData)
+    dataCreator = ImageDefaultDatasetCreator.fromDefault(imageParams.default)
+    train_loader = dataCreator.createTrainDataset()
+    test_loader = dataCreator.createTestDataset()
+    model = DLModel.fromLayerParamsList(imageParams.user_arch)
+    optimizer = getOptimizer(model, imageParams.optimizer_name, 0.05)
+    criterionHandler = getCriterionHandler(imageParams.criterion)
+    trainer = ClassificationTrainer(
+        train_loader,
+        test_loader,
+        model,
+        optimizer,
+        criterionHandler,
+        imageParams.epochs,
+        dataCreator.getCategoryList(),
+    )
+    return collectTrainingResults(trainer, basic_info, True)
