@@ -1,72 +1,425 @@
 openapi: 3.1.0
 info:
-  version: 1.0.0
-  title: Deep Learning Playground Backend API
-  contact:
-    email: dlp@datasciencegt.org
-    url: https://github.com/DSGT-DLP/Deep-Learning-Playground
+  title: Deep Learning Playground Training API
+  version: 2.0.0
+  description: |
+    Local Django contract for the DS@GT tabular training demo. The demo uses
+    Iris, Wine, and Diabetes. The Django trainspace routes and the ownership
+    check on tabular training are implemented in PR #30 for issue #17.
+    Legacy Flask and Lambda routes, image and audio training, and the health
+    check are outside this demo contract.
   license:
     name: MIT
-    url: https://github.com/DSGT-DLP/Deep-Learning-Playground/blob/nextjs/LICENSE
-  description: >
-    Deep Learning Playground Backend API specifications
-
-tags:
-  - name: dataset
-    description: Everything about dataset
-  - name: s3
-    description: Everything about s3
-  - name: test
-    description: Test API endpoints
-  - name: trainspace
-    description: Everything about trainspace
-  - name: train
-    description: Everything about train endpoints
+    identifier: MIT
 servers:
   - url: http://localhost:8000
+    description: Local Django server
+tags:
+  - name: Datasets
+    description: Built-in tabular datasets
+  - name: Training
+    description: Trainspace creation, training, and results
+security:
+  - FirebaseBearer: []
 paths:
-  /api/dataset/defaultDataset:
-    $ref: paths/dataset/defaultDataset.yaml
-  /api/dataset/getColumnsFromDatasetFile:
-    $ref: paths/dataset/getColumnsFromDatasetFile.yaml
-  /api/s3/getExecutionsFilesPresignedUrls:
-    $ref: paths/s3/getExecutionsFilesPresignedUrls.yaml
-  /api/s3/getSignedUploadUrl:
-    $ref: paths/s3/getSignedUploadUrl.yaml
-  /api/s3/getUserDatasetFilesData:
-    $ref: paths/s3/getUserDatasetFilesData.yaml
-  /api/s3/getUserDatasetFileUploadPresignedPostObj:
-    $ref: paths/s3/getUserDatasetFileUploadPresignedPostObj.yaml
-  /api/test:
-    $ref: paths/test/none.yaml
-  /api/trainspace/create-trainspace:
-    $ref: paths/trainspace/create-trainspace.yaml
-  /api/trainspace/getTrainspaceData:
-    $ref: paths/trainspace/getTrainspaceData.yaml
-  /api/train/object-detection:
-    $ref: paths/train/object-detection.yaml
-  /api/trainspace/getUserProgressData:
-    $ref: paths/trainspace/getUserProgressData.yaml
-  /api/trainspace/updateOneUserProgressData:
-    $ref: paths/trainspace/updateOneUserProgressData.yaml
-  /api/train/img-run:
-    $ref: paths/train/img-run.yaml
-  /api/train/tabular-run:
-    $ref: paths/train/tabular-run.yaml
-# components:
-#   securitySchemes:
-#     main_auth:
-#       type: oauth2
-#       flows:
-#         implicit:
-#           authorizationUrl: http://example.com/api/oauth/dialog
-#           scopes:
-#             read:users: read users info
-#             write:users: modify or remove users
-#     api_key:
-#       type: apiKey
-#       in: header
-#       name: api_key
-#     basic_auth:
-#       type: http
-#       scheme: basic
+  /api/datasets/default/{name}/columns:
+    get:
+      operationId: getDefaultDatasetColumns
+      summary: List columns for a built-in dataset
+      tags: [Datasets]
+      parameters:
+        - name: name
+          in: path
+          required: true
+          description: Case-sensitive built-in dataset name, such as IRIS.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Column names, including the target column.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DatasetColumns'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: Dataset not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageError'
+              example:
+                message: Dataset not found
+  /api/trainspace:
+    post:
+      operationId: createTrainspace
+      summary: Create a local tabular trainspace
+      tags: [Training]
+      description: |
+        The existing Lambda create request can be sent here. The Next.js
+        frontend calls /api/training/trainspace through its Django rewrite.
+        Pass the returned trainspace_id to the tabular training request.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTrainspace'
+            example:
+              name: My Iris model
+              data_source: TABULAR
+              dataset_data:
+                name: IRIS
+                isDefaultDataset: true
+      responses:
+        '200':
+          description: A trainspace was created with status QUEUED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainspaceId'
+        '400':
+          description: The dataset is an upload or is unknown, or the JSON body could not be parsed.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/MessageError'
+                  - $ref: '#/components/schemas/DetailError'
+              example:
+                message: Only default datasets are supported
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/tabular:
+    post:
+      operationId: startTabularTraining
+      summary: Queue a tabular training run
+      tags: [Training]
+      description: Create an owned trainspace first. The response acknowledges queueing the run.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TabularParams'
+      responses:
+        '200':
+          description: Training was queued for this trainspace.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrainspaceId'
+        '400':
+          description: The JSON body could not be parsed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetailError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/TrainspaceNotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /api/trainspace/{trainspace_id}:
+    get:
+      operationId: getTrainspace
+      summary: Read an owned trainspace and its results
+      tags: [Training]
+      description: |
+        The frontend calls /api/training/trainspace/{trainspace_id}. Poll
+        about every two seconds while status is QUEUED or TRAINING. Stop at
+        SUCCESS or ERROR and use the returned results or error message.
+      parameters:
+        - name: trainspace_id
+          in: path
+          required: true
+          description: The ID returned by trainspace creation.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Current state and any finished training results.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trainspace'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/TrainspaceNotFound'
+components:
+  securitySchemes:
+    FirebaseBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Send a Firebase ID token in the Authorization bearer header.
+  responses:
+    Unauthorized:
+      description: Firebase ID token is missing or invalid.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/DetailError'
+          example:
+            detail: Unauthorized
+    TrainspaceNotFound:
+      description: The ID is invalid, does not exist, or belongs to another user.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/MessageError'
+          example:
+            message: Trainspace not found
+    ValidationError:
+      description: Django Ninja could not validate the request.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [detail]
+            properties:
+              detail:
+                type: array
+                items:
+                  type: object
+                  required: [loc, msg, type]
+                  properties:
+                    loc:
+                      type: array
+                      items:
+                        type: [string, integer]
+                    msg:
+                      type: string
+                    type:
+                      type: string
+  schemas:
+    DatasetColumns:
+      type: object
+      required: [data, message]
+      properties:
+        data:
+          type: array
+          items:
+            type: string
+        message:
+          type: string
+          examples: [Success]
+    CreateTrainspace:
+      type: object
+      required: [name, data_source, dataset_data]
+      properties:
+        name:
+          type: string
+        data_source:
+          const: TABULAR
+        dataset_data:
+          type: object
+          required: [name, isDefaultDataset]
+          properties:
+            name:
+              type: string
+              examples: [IRIS, WINE, DIABETES]
+            isDefaultDataset:
+              type: boolean
+              description: Use true for a built-in dataset. Uploaded datasets return 400.
+        review_data:
+          description: Optional legacy frontend data. Django ignores this field.
+    TabularParams:
+      type: object
+      required: [trainspace_id, target, features, name, problem_type, criterion, optimizer_name, shuffle, epochs, test_size, batch_size, user_arch]
+      properties:
+        data_source:
+          description: Optional frontend field. Django ignores this field for tabular training.
+        trainspace_id:
+          type: string
+        target:
+          type: string
+        features:
+          type: array
+          items:
+            type: string
+        name:
+          type: string
+        problem_type:
+          type: string
+          enum: [CLASSIFICATION, REGRESSION]
+        default:
+          type: [string, 'null']
+          description: Send the built-in dataset name for a successful local run. Omitting it or sending null causes the run to fail.
+          examples: [IRIS]
+        criterion:
+          type: string
+          examples: [CELOSS]
+        optimizer_name:
+          type: string
+          examples: [SGD, ADAM]
+        shuffle:
+          type: boolean
+        epochs:
+          type: integer
+        test_size:
+          type: number
+        batch_size:
+          type: integer
+        user_arch:
+          type: array
+          items:
+            type: object
+            required: [value, parameters]
+            properties:
+              value:
+                type: string
+              parameters:
+                type: array
+                items: {}
+    TrainspaceId:
+      type: object
+      required: [trainspace_id]
+      properties:
+        trainspace_id:
+          type: string
+          format: uuid
+    Trainspace:
+      type: object
+      required: [trainspace_id, name, data_source, dataset, status, created, error, results]
+      properties:
+        trainspace_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        data_source:
+          type: string
+          examples: [TABULAR]
+        dataset:
+          type: string
+          examples: [IRIS, WINE, DIABETES]
+        status:
+          type: string
+          enum: [QUEUED, TRAINING, SUCCESS, ERROR]
+        created:
+          type: string
+          format: date-time
+        error:
+          type: [string, 'null']
+          description: A short message on ERROR and null otherwise.
+        results:
+          description: Detailed results on SUCCESS and null otherwise.
+          oneOf:
+            - $ref: '#/components/schemas/DetailedTrainResults'
+            - type: 'null'
+    DetailedTrainResults:
+      type: object
+      required: [basic_info, all_metrics]
+      properties:
+        basic_info:
+          type: object
+          required: [name, trainspaceId, dataSource, status, created, uid]
+          properties:
+            name:
+              type: string
+            trainspaceId:
+              type: string
+              format: uuid
+            dataSource:
+              type: string
+              examples: [TABULAR]
+            status:
+              type: string
+              examples: [SUCCESS]
+            created:
+              type: string
+              format: date
+            uid:
+              type: string
+        all_metrics:
+          type: array
+          description: |
+            Loss is a LINE chart at index 0. Classification adds LINE accuracy
+            at index 1, a confusion matrix at index 2, and AUC/ROC at index 3.
+            Diabetes is regression and returns only loss.
+          items:
+            oneOf:
+              - $ref: '#/components/schemas/LineChart'
+              - $ref: '#/components/schemas/ConfusionMatrixChart'
+              - $ref: '#/components/schemas/AucRocChart'
+    LineChart:
+      type: object
+      required: [name, chart_type, graph_index, time_series]
+      properties:
+        name:
+          type: string
+        chart_type:
+          const: LINE
+        graph_index:
+          type: integer
+        time_series:
+          type: array
+          items:
+            type: object
+            required: [x_name, y_name, x_values, y_values]
+            properties:
+              x_name:
+                type: string
+              y_name:
+                type: string
+              x_values:
+                $ref: '#/components/schemas/Numbers'
+              y_values:
+                $ref: '#/components/schemas/Numbers'
+    ConfusionMatrixChart:
+      type: object
+      required: [name, chart_type, graph_index, values]
+      properties:
+        name:
+          type: string
+        chart_type:
+          const: CONFUSION_MATRIX
+        graph_index:
+          type: integer
+        values:
+          type: array
+          items:
+            $ref: '#/components/schemas/Numbers'
+    AucRocChart:
+      type: object
+      required: [name, chart_type, graph_index, values]
+      properties:
+        name:
+          type: string
+        chart_type:
+          const: AUC/ROC
+        graph_index:
+          type: integer
+        values:
+          type: array
+          items:
+            type: array
+            description: False positive rates, true positive rates, and AUC.
+            minItems: 3
+            maxItems: 3
+            prefixItems:
+              - $ref: '#/components/schemas/Numbers'
+              - $ref: '#/components/schemas/Numbers'
+              - type: number
+    Numbers:
+      type: array
+      items:
+        type: number
+    MessageError:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+    DetailError:
+      type: object
+      required: [detail]
+      properties:
+        detail:
+          type: string
