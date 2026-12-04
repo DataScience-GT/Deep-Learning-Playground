@@ -42,40 +42,41 @@ const mapTrainResultsDataToCharts = (
 };
 
 const TrainSpace = () => {
-  const { train_space_id } = useRouter().query;
-  const { data, isLoading, refetch, error } = useGetTrainspaceQuery({
-    trainspaceId: train_space_id,
-    withResults: true,
-  });
-
-  const user = useAppSelector((state) => state.currentUser.user);
   const router = useRouter();
-  useEffect(() => {
-    if (router.isReady && !user) {
-      console.log("redirect to login");
-      router.replace({ pathname: "/login" });
-    }
-  }, [user, router.isReady]);
-
-  if (error) {
-    setTimeout(() => refetch(), 3000);
-  }
-
-  if (!isSignedIn(user) || !data || isLoading) {
-    return <></>;
-  }
-
-  const charts = mapTrainResultsDataToCharts(
-    data.trainspace.detailedTrainResultsData
+  const id = router.query.train_space_id;
+  const user = useAppSelector((state) => state.currentUser.user);
+  const { currentData: data, error, refetch, isFetching } = useGetTrainspaceQuery(
+    typeof id === "string" ? id : "",
+    { skip: !router.isReady || typeof id !== "string" || !isSignedIn(user) }
   );
+
+  useEffect(() => {
+    if (router.isReady && !user) void router.replace("/login");
+  }, [router, user]);
+
+  const running = data?.status === "QUEUED" || data?.status === "TRAINING";
+  useEffect(() => {
+    if (!running || error || isFetching) return;
+    const timer = setTimeout(refetch, 2000);
+    return () => clearTimeout(timer);
+  }, [running, error, isFetching, refetch]);
+
+  if (!isSignedIn(user)) return null;
+  const charts = data?.status === "SUCCESS" && data.results
+    ? mapTrainResultsDataToCharts(data.results)
+    : [];
   return (
     <div style={{ height: "100vh" }}>
       <NavbarMain />
       <Container>
-        <h1>{train_space_id}</h1>
+        <h1>{data?.name || "Training results"}</h1>
+        {error ? <p role="alert">Could not load training results. <button onClick={() => refetch()}>Retry</button></p> :
+          !data ? <p>Loading results…</p> :
+          data.status === "ERROR" ? <p role="alert">{data.error || "Training failed."}</p> :
+          running ? <p role="status">{data.status === "QUEUED" ? "Training queued…" : "Training in progress…"}</p> : null}
         <Grid container spacing={2}>
-          {charts.map((chart) => (
-            <Grid item key={chart.name}>
+          {charts.map((chart, index) => (
+            <Grid item key={index}>
               <Paper>{chart}</Paper>
             </Grid>
           ))}
