@@ -88,7 +88,7 @@ paths:
                   - $ref: '#/components/schemas/MessageError'
                   - $ref: '#/components/schemas/DetailError'
               example:
-                message: Only default datasets are supported
+                message: Only the IRIS, WINE and DIABETES datasets are supported
         '401':
           $ref: '#/components/responses/Unauthorized'
         '422':
@@ -98,7 +98,7 @@ paths:
       operationId: startTabularTraining
       summary: Queue a tabular training run
       tags: [Training]
-      description: Create an owned trainspace first. The response acknowledges queueing the run.
+      description: Create an owned trainspace first. Retraining resets the status to QUEUED and clears previous results and error.
       requestBody:
         required: true
         content:
@@ -113,11 +113,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/TrainspaceId'
         '400':
-          description: The JSON body could not be parsed.
+          description: The dataset does not match the trainspace or the JSON body could not be parsed.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DetailError'
+                oneOf:
+                  - $ref: '#/components/schemas/MessageError'
+                  - $ref: '#/components/schemas/DetailError'
+              example:
+                message: Dataset does not match the trainspace
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -215,6 +219,7 @@ components:
       properties:
         name:
           type: string
+          maxLength: 255
         data_source:
           const: TABULAR
         dataset_data:
@@ -223,7 +228,7 @@ components:
           properties:
             name:
               type: string
-              examples: [IRIS, WINE, DIABETES]
+              enum: [IRIS, WINE, DIABETES]
             isDefaultDataset:
               type: boolean
               description: Use true for a built-in dataset. Uploaded datasets return 400.
@@ -250,7 +255,7 @@ components:
           enum: [CLASSIFICATION, REGRESSION]
         default:
           type: [string, 'null']
-          description: Send the built-in dataset name for a successful local run. Omitting it or sending null causes the run to fail.
+          description: Must match the trainspace dataset. A missing, null, or mismatched value returns 400.
           examples: [IRIS]
         criterion:
           type: string
