@@ -223,3 +223,7 @@ bin
 /3/
 miniforge3/
 miniconda3/
+
+# Firebase emulator logs
+firebase-debug.log
+ui-debug.log

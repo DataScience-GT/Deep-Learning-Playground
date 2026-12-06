@@ -118,6 +118,46 @@ pnpm start
 
 Copy `frontend/.env.example` to `frontend/.env` and fill values you actually have. Never commit `.env`. Production historically pulled `frontend/.env` from AWS Secrets Manager secret `frontend_env` via `backend/aws_helpers/aws_secrets_utils/build_env.py` (keys listed in `aws_constants.py`).
 
+### Local login (Firebase Auth Emulator)
+
+Login uses Firebase. You can sign in locally with the **Firebase Auth Emulator**, a fake login service that runs only on your laptop. No Firebase project, Google Cloud project, or AWS account is needed, and you must not create one for this. Tokens from the emulator are unsigned, so use it for local development only.
+
+1. **One-time install.** Java 11 or newer, then `npm install -g firebase-tools`.
+2. **Start the emulator** from the repo root (uses `firebase.json`):
+
+   ```sh
+   firebase emulators:start --only auth --project demo-dlp
+   ```
+
+   The emulator listens on `127.0.0.1:9099` and a web UI is at <http://localhost:4000>. If the CLI asks you to log in or create a project, stop and ask on the issue instead.
+3. **Create a test user** in the UI (Authentication tab, Add user). Give it an email, a password, **and a display name**; the app ignores users that have no display name. Registration on the login page needs a reCAPTCHA key, so use this user to sign in instead.
+4. **Point the frontend at the emulator.** In `frontend/.env` (copied from `.env.example`) set:
+
+   ```
+   NEXT_PUBLIC_USE_FIREBASE_EMULATOR=true
+   NEXT_PUBLIC_FIREBASE_API_KEY=fake-api-key
+   NEXT_PUBLIC_FIREBASE_PROJECT_ID=demo-dlp
+   ```
+
+   Then run `pnpm start` in `frontend/` and sign in at <http://localhost:3000/login>.
+5. **Run Django in local mode** so it accepts emulator tokens without AWS. From `training/`:
+
+   ```sh
+   FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIREBASE_PROJECT_ID=demo-dlp \
+     uv run python manage.py runserver 0.0.0.0:8000
+   ```
+
+   The project ID must match the frontend's (`demo-dlp`). Django refuses to start the emulator mode when `ENVIRONMENT=production`. Never set `FIREBASE_AUTH_EMULATOR_HOST` on a real server.
+6. **Check it works.** Get a token for your test user from the emulator, then call a protected route that does not need Celery:
+
+   ```sh
+   curl -H "Authorization: Bearer <token>" http://127.0.0.1:8000/api/datasets/default/IRIS/columns
+   ```
+
+   A `200` response means Django accepted the emulator login. Do not print tokens in the browser console or commit them.
+
+Dataset upload and saved trainspaces still go through the old team's AWS and will not work locally.
+
 ### 2. Django training API (what the old “backend start” meant)
 
 From `training/README.md`:
@@ -244,6 +284,9 @@ Do not commit secrets. `.gitignore` already ignores `.env`, `backend/dlp-firebas
 | `REACT_APP_FEEDBACK_EMAIL` | `frontend/next.config.js`, `feedback.tsx` | Same secret |
 | `REACT_APP_SECRET_KEY` | Listed in `backend/aws_helpers/aws_secrets_utils/aws_constants.py`; written into `frontend/.env` | Not referenced in the TS/JS grep of `frontend/src` |
 | `NEXT_PUBLIC_OPEN_AI_API_KEY_DLP002` | `frontend/src/features/OpenAi/openAiUtils.ts` | Not in `aws_constants.py` |
+| `NEXT_PUBLIC_FIREBASE_*` (API_KEY, AUTH_DOMAIN, PROJECT_ID, STORAGE_BUCKET, MESSAGING_SENDER_ID, APP_ID) | `frontend/src/common/utils/firebase.ts` | Firebase web config; empty until the club has its own project |
+| `NEXT_PUBLIC_USE_FIREBASE_EMULATOR` | `frontend/src/common/utils/firebase.ts` | `true` connects the frontend to the local Auth Emulator (dev only) |
+| `FIREBASE_AUTH_EMULATOR_HOST` / `FIREBASE_PROJECT_ID` | `training/training/core/authenticator.py` | Local login mode for Django; never set in production |
 | `ENVIRONMENT` | Next rewrite (production vs localhost:8000); Celery broker; training Docker `ENV` | `"production"` selects SQS + ALB |
 | `PORT` | Flask `backend/app.py` | Default 8000 |
 | `BACKEND_PORT` | `training/docker-compose.yml` host port | Default 8000 |
