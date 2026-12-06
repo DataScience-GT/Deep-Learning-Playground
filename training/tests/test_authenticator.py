@@ -1,5 +1,6 @@
 import pytest
 from django.http import HttpRequest
+
 from training.core import authenticator
 from training.core.authenticator import FirebaseAuth
 
