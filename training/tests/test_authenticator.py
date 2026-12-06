@@ -1,5 +1,5 @@
 import pytest
-
+from django.http import HttpRequest
 from training.core import authenticator
 from training.core.authenticator import FirebaseAuth
 
@@ -67,7 +67,7 @@ def test_authenticate_returns_user_in_emulator_mode(monkeypatch):
         "verify_id_token",
         lambda token: {"uid": "u1", "email": "a@b.c"},
     )
-    assert FirebaseAuth().authenticate(None, "some-token") == {"uid": "u1", "email": "a@b.c"}
+    assert FirebaseAuth().authenticate(HttpRequest(), "some-token") == {"uid": "u1", "email": "a@b.c"}
     assert deleted == ["app"]
 
 
@@ -80,5 +80,5 @@ def test_authenticate_rejects_bad_token(monkeypatch):
         raise ValueError("bad token")
 
     monkeypatch.setattr(authenticator.firebase_admin.auth, "verify_id_token", boom)
-    assert FirebaseAuth().authenticate(None, "bad") is None
-    assert FirebaseAuth().authenticate(None, "") is None
+    assert FirebaseAuth().authenticate(HttpRequest(), "bad") is None
+    assert FirebaseAuth().authenticate(HttpRequest(), "") is None
