@@ -36,19 +36,18 @@ const IRIS_FEATURES = [
 ];
 
 describe("inferArchitecture", () => {
-  it("accepts Linear -> ReLU -> Linear -> Softmax on Iris", () => {
+  it("accepts the Iris default, Linear -> ReLU -> Linear", () => {
     const { layers, widths, errors } = inferArchitecture(
       DEFAULT_LAYERS.IRIS,
       4,
       expectedOutputSize("CLASSIFICATION", "CELOSS", "IRIS")
     );
     expect(errors).toEqual([]);
-    expect(widths).toEqual([10, 10, 3, 3]);
+    expect(widths).toEqual([10, 10, 3]);
     expect(layers).toEqual([
       { value: "LINEAR", parameters: [4, 10] },
       { value: "RELU", parameters: [] },
       { value: "LINEAR", parameters: [10, 3] },
-      { value: "SOFTMAX", parameters: [-1] },
     ]);
   });
 
@@ -165,7 +164,6 @@ describe("toTabularTrainRequest", () => {
         { value: "LINEAR", parameters: [4, 10] },
         { value: "RELU", parameters: [] },
         { value: "LINEAR", parameters: [10, 3] },
-        { value: "SOFTMAX", parameters: [-1] },
       ],
     });
   });

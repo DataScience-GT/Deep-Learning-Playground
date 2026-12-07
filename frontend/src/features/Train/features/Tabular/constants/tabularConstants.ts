@@ -156,8 +156,9 @@ export const DEFAULT_LAYERS: {
   IRIS: [
     { value: "LINEAR", parameters: [4, 10] },
     { value: "RELU", parameters: [] },
+    // No SOFTMAX at the end: CrossEntropyLoss already applies log-softmax,
+    // so a final Softmax would apply it twice and slow training (#40).
     { value: "LINEAR", parameters: [10, 3] },
-    { value: "SOFTMAX", parameters: [-1] },
   ],
 };
 

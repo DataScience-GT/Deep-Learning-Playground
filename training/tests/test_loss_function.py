@@ -1,3 +1,5 @@
+import warnings
+
 import pytest
 import torch
 import torch.nn as nn
@@ -29,7 +31,7 @@ def compute_loss(loss_function_name, output, labels):
     "output, labels, expected_number",
     [
         (zero_tensor, one_tensor, 1.0),
-        (tensor_vstack_one, tensor_vstack_two, 7321426),
+        (tensor_vstack_one, tensor_vstack_two, 7321029),
     ],
 )
 def test_l1_loss_computation_correct(output, labels, expected_number):
@@ -42,13 +44,33 @@ def test_l1_loss_computation_correct(output, labels, expected_number):
     "output, labels, expected_number",
     [
         (zero_tensor, one_tensor, 1.0),
-        (tensor_vstack_one, tensor_vstack_two, 15543340),
+        (tensor_vstack_one, tensor_vstack_two, 15542584),
     ],
 )
 def test_mse_loss_computation_correct(output, labels, expected_number):
     loss_function_name = "MSELOSS"
     computed_loss = compute_loss(loss_function_name, output, labels)
     assert pytest.approx(expected_number) == torch.sqrt(computed_loss)
+
+
+@pytest.mark.parametrize(
+    "loss_function_name, expected_number",
+    [
+        ("L1LOSS", 2.0),
+        ("MSELOSS", 14 / 3),
+    ],
+)
+def test_regression_losses_match_targets_without_broadcast_warning(
+    loss_function_name, expected_number
+):
+    output = torch.tensor([[[0.0]], [[2.0]], [[5.0]]])
+    labels = torch.tensor([[[1.0]], [[4.0]], [[2.0]]])
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)
+        computed_loss = compute_loss(loss_function_name, output, labels)
+
+    assert computed_loss.item() == pytest.approx(expected_number)
 
 
 @pytest.mark.parametrize(

@@ -248,11 +248,10 @@ afterEach(() => jest.restoreAllMocks());
 describe("TabularFlow (model builder)", () => {
   it("shows each Linear's input size on the connector instead of asking for it", () => {
     render(<TabularFlow inputSize={4} outputSize={3} />);
-    // Start -> Linear -> ReLU -> Linear -> Softmax on Iris.
+    // Start -> Linear -> ReLU -> Linear on Iris.
     expect(edgeLabel("eroot-0")).toBe("4");
     expect(edgeLabel("e0-1")).toBe("10");
     expect(edgeLabel("e1-2")).toBe("10");
-    expect(edgeLabel("e2-3")).toBe("3");
     expect(canvas().queryByLabelText(/Input Size/)).toBeNull();
     expect(outputSizeFields()).toHaveLength(2);
     expect(screen.getByText(/Output: 3 values \(needs 3\)/)).toBeTruthy();
@@ -266,14 +265,11 @@ describe("TabularFlow (model builder)", () => {
         { value: "LINEAR", parameters: [4, 10] },
         { value: "RELU", parameters: [] },
         { value: "LINEAR", parameters: [10, 3] },
-        { value: "SOFTMAX", parameters: [-1] },
       ],
       [],
     ]);
     expect(alerts()).toEqual([]);
-    expect(["LINEAR-0", "RELU-1", "LINEAR-2", "SOFTMAX-3"].some(isRed)).toBe(
-      false
-    );
+    expect(["LINEAR-0", "RELU-1", "LINEAR-2"].some(isRed)).toBe(false);
   });
 
   it("draws every connector as a thicker arrow", () => {
@@ -346,24 +342,24 @@ describe("TabularFlow (model builder)", () => {
     expect(isRed(tanh)).toBe(true);
     expect(lastCall(setLayers)[1]).toHaveLength(1);
 
-    // Connected after Softmax it is no longer loose; Tanh keeps 3 values.
-    connect({ source: "SOFTMAX-3", target: tanh });
+    // Connected after the last Linear it is no longer loose; Tanh keeps 3 values.
+    connect({ source: "LINEAR-2", target: tanh });
     expect(alerts()).toEqual([]);
     expect(isRed(tanh)).toBe(false);
   });
 
   it("adds a layer dropped from the palette and ignores anything else", () => {
     render(<TabularFlow inputSize={4} outputSize={3} />);
-    expect(nodeCount()).toBe(5); // Start + 4 layers
+    expect(nodeCount()).toBe(4); // Start + 3 layers
 
     drop("RELU");
-    expect(nodeCount()).toBe(6);
+    expect(nodeCount()).toBe(5);
 
     // A plain object key, a made-up name, and an empty drop add nothing.
     drop("constructor");
     drop("CONV2D");
     drop("");
-    expect(nodeCount()).toBe(6);
+    expect(nodeCount()).toBe(5);
   });
 
   it("drags a faded copy of the layer box, held by its middle, and drops it centred on the cursor", () => {
@@ -392,9 +388,9 @@ describe("TabularFlow (model builder)", () => {
   it("adds a clicked layer below the lowest one", () => {
     render(<TabularFlow inputSize={4} outputSize={3} />);
     fireEvent.click(screen.getByRole("button", { name: "TANH" }));
-    expect(nodeCount()).toBe(6);
-    // Softmax sits at y 520; boxes aren't measured in jsdom (height 0).
-    expect(flowNodes()[5].position).toEqual({ x: 10, y: 544 });
+    expect(nodeCount()).toBe(5);
+    // The last Linear sits at y 390; boxes aren't measured in jsdom (height 0).
+    expect(flowNodes()[4].position).toEqual({ x: 10, y: 414 });
   });
 
   it("deletes with the Delete key or the × on a selected layer or connector", () => {
@@ -490,10 +486,10 @@ describe("TabularFlow (model builder)", () => {
     // A new Linear starts empty; once connected it is an error, not a 0 sent to Django.
     drop("LINEAR");
     const newLinear = flowNodes()[flowNodes().length - 1].id;
-    connect({ source: "SOFTMAX-3", target: newLinear });
+    connect({ source: "LINEAR-2", target: newLinear });
     expect(alerts()).toContainEqual(
       expect.stringMatching(
-        /Linear \(layer 5\) Output Size must be a whole number/
+        /Linear \(layer 4\) Output Size must be a whole number/
       )
     );
     expect(lastCall(setLayers)[1].length).toBeGreaterThan(0);
