@@ -4,6 +4,9 @@
 
 ```
 📦 training
+|  |- 📂 benchmarks:
+|  |  |- 📜 __init__.py
+|  |  |- 📜 softmax_ce.py
 |  |- 📂 training:
 |  |  |- 📂 middleware:
 |  |  |  |- 📜 __init__.py
@@ -76,6 +79,10 @@
 |  |  |  |- 📂 common:
 |  |  |  |  |- 📂 components:
 |  |  |  |  |  |- 📜 TitleText.test.tsx
+|  |  |  |- 📂 features:
+|  |  |  |  |- 📂 Train:
+|  |  |  |  |  |- 📂 Tabular:
+|  |  |  |  |  |  |- 📜 defaultLayers.test.ts
 |  |  |- 📂 backend_outputs:
 |  |  |  |- 📜 model.pkl
 |  |  |  |- 📜 my_deep_learning_model.onnx : Last ONNX file output
