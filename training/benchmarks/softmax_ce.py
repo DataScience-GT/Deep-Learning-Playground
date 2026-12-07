@@ -30,7 +30,9 @@ from training.core.celery.dataset import SklearnDatasetCreator
 from training.core.celery.dl_model import DLModel
 from training.core.celery.optimizer import getOptimizer
 from training.core.celery.trainer import ClassificationTrainer
-from training.routes.tabular.schemas import LayerParams
+
+# The LayerParams type DLModel.fromLayerParamsList is annotated with.
+from training.core.celery.dl_model import LayerParams
 
 SEEDS = range(10)
 EPOCHS = 50
