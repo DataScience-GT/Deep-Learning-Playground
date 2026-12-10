@@ -42,7 +42,8 @@ WORKDIR $APP_HOME
 RUN chown -R app:app "$APP_HOME"
 USER app
 
-CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+# apply database migrations (local trainspace table) before starting
+CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py runserver 0.0.0.0:8000"]
 
 
 

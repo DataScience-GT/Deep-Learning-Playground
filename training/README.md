@@ -10,11 +10,14 @@ uv python install 3.9      # uv-managed Python 3.9, same as Docker/CI
 From the training/ directory
 ```sh
 uv sync                                          # create/update .venv (incl. dev deps)
+uv run python manage.py migrate                  # create/update the local db.sqlite3 (trainspaces + results)
 uv run python manage.py runserver 0.0.0.0:8000   # Django API on :8000
 AWS_ACCESS_KEY_ID=testing AWS_SECRET_ACCESS_KEY=testing AWS_DEFAULT_REGION=us-west-2 \
   uv run pytest tests                            # same as CI
 ```
 This does not start Celery or Redis; use Docker (below) for the full stack.
+
+Trainspaces and their training results are stored in `db.sqlite3` in this folder (gitignored), not in AWS. The Django server and the Celery worker share that file (in Docker too, through the `./` volume). Endpoints: `POST /api/trainspace` (create), `POST /api/tabular` (start training), `GET /api/trainspace/{id}` (status + results); the agreed contract is on issue #14.
 
 If you had the old conda env, you can remove it: `conda env remove -n dlp`
 

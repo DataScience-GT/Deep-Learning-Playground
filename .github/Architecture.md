@@ -16,6 +16,11 @@
 |  |  |  |  |- 📜 __init__.py
 |  |  |  |  |- 📜 audio.py
 |  |  |  |  |- 📜 schemas.py
+|  |  |  |- 📂 trainspace:
+|  |  |  |  |- 📜 __init__.py
+|  |  |  |  |- 📜 trainspace.py
+|  |  |  |  |- 📜 queue.py
+|  |  |  |  |- 📜 schemas.py
 |  |  |  |- 📂 tabular:
 |  |  |  |  |- 📜 __init__.py
 |  |  |  |  |- 📜 schemas.py
@@ -32,6 +37,13 @@
 |  |  |  |  |- 📜 __init__.py
 |  |  |  |- 📜 __init__.py
 |  |  |  |- 📜 schemas.py
+|  |  |- 📂 trainspace:
+|  |  |  |- 📂 migrations:
+|  |  |  |  |- 📜 __init__.py
+|  |  |  |  |- 📜 0001_initial.py
+|  |  |  |- 📜 __init__.py
+|  |  |  |- 📜 models.py
+|  |  |  |- 📜 apps.py
 |  |  |- 📂 core:
 |  |  |  |- 📂 celery:
 |  |  |  |  |- 📜 __init__.py

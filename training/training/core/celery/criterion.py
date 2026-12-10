@@ -50,7 +50,9 @@ class CELossHandler(CriterionHandler):
             output,
             (output.shape[0], output.shape[-1]),
         )
-        labels = labels.squeeze_()
+        # reshape(-1), not squeeze(): squeeze turned a batch of 1 label into a
+        # 0-d tensor and CrossEntropyLoss failed ("target batch_size (0)")
+        labels = labels.reshape(-1)
         return nn.CrossEntropyLoss(reduction="mean")(output, labels.long())
 
 
@@ -60,7 +62,9 @@ class WCELossHandler(CriterionHandler):
             output,
             (output.shape[0], output.shape[2]),
         )
-        labels = labels.squeeze_()
+        # reshape(-1), not squeeze(): squeeze turned a batch of 1 label into a
+        # 0-d tensor and CrossEntropyLoss failed ("target batch_size (0)")
+        labels = labels.reshape(-1)
         return nn.CrossEntropyLoss(reduction="mean")(output, labels.long())
 
 
