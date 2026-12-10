@@ -27,6 +27,11 @@ DEBUG = True
 
 import requests, os
 
+from training.core.emulator_guard import check_emulator_environment
+
+# Refuse to start if the Firebase Auth emulator is enabled outside local development.
+check_emulator_environment()
+
 ALLOWED_HOSTS = []
 if "ALLOWED_HOST" in os.environ:
     ALLOWED_HOSTS.append(os.environ["ALLOWED_HOST"])

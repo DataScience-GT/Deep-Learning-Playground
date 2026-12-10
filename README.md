@@ -143,11 +143,13 @@ Login uses Firebase. You can sign in locally with the **Firebase Auth Emulator**
 5. **Run Django in local mode** so it accepts emulator tokens without AWS. From `training/`:
 
    ```sh
-   FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIREBASE_PROJECT_ID=demo-dlp \
+   ENVIRONMENT=development FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099 FIREBASE_PROJECT_ID=demo-dlp \
      uv run python manage.py runserver 0.0.0.0:8000
    ```
 
-   The project ID must match the frontend's (`demo-dlp`). Django refuses to start the emulator mode when `ENVIRONMENT=production`. Never set `FIREBASE_AUTH_EMULATOR_HOST` on a real server.
+   On Windows PowerShell, set the variables first: `$env:ENVIRONMENT="development"; $env:FIREBASE_AUTH_EMULATOR_HOST="127.0.0.1:9099"; $env:FIREBASE_PROJECT_ID="demo-dlp"`, then run `uv run python manage.py runserver 0.0.0.0:8000`.
+
+   The project ID must match the frontend's (`demo-dlp`). Emulator mode is only allowed when `ENVIRONMENT` is `development` or `local`. If `FIREBASE_AUTH_EMULATOR_HOST` is set and `ENVIRONMENT` is anything else, including unset or `production`, Django refuses to start (the check runs at startup, and again on every login request). Never set `FIREBASE_AUTH_EMULATOR_HOST` on a real server.
 6. **Check it works.** Get a token for your test user from the emulator, then call a protected route that does not need Celery:
 
    ```sh
@@ -286,8 +288,8 @@ Do not commit secrets. `.gitignore` already ignores `.env`, `backend/dlp-firebas
 | `NEXT_PUBLIC_OPEN_AI_API_KEY_DLP002` | `frontend/src/features/OpenAi/openAiUtils.ts` | Not in `aws_constants.py` |
 | `NEXT_PUBLIC_FIREBASE_*` (API_KEY, AUTH_DOMAIN, PROJECT_ID, STORAGE_BUCKET, MESSAGING_SENDER_ID, APP_ID) | `frontend/src/common/utils/firebase.ts` | Firebase web config; empty until the club has its own project |
 | `NEXT_PUBLIC_USE_FIREBASE_EMULATOR` | `frontend/src/common/utils/firebase.ts` | `true` connects the frontend to the local Auth Emulator (dev only) |
-| `FIREBASE_AUTH_EMULATOR_HOST` / `FIREBASE_PROJECT_ID` | `training/training/core/authenticator.py` | Local login mode for Django; never set in production |
-| `ENVIRONMENT` | Next rewrite (production vs localhost:8000); Celery broker; training Docker `ENV` | `"production"` selects SQS + ALB |
+| `FIREBASE_AUTH_EMULATOR_HOST` / `FIREBASE_PROJECT_ID` | `training/training/core/authenticator.py`, `training/training/core/emulator_guard.py`, `training/training/settings.py` | Local login mode for Django; requires `ENVIRONMENT=development` or `local`; never set in production |
+| `ENVIRONMENT` | Next rewrite (production vs localhost:8000); Celery broker; training Docker `ENV`; gate for Firebase emulator mode | `"production"` selects SQS + ALB; `"development"` or `"local"` is required to use the Firebase Auth Emulator |
 | `PORT` | Flask `backend/app.py` | Default 8000 |
 | `BACKEND_PORT` | `training/docker-compose.yml` host port | Default 8000 |
 | `ALLOWED_HOST` | `training/training/settings.py` | Appended to `ALLOWED_HOSTS` if set |
