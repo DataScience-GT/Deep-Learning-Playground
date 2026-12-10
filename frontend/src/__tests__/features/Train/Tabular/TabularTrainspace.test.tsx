@@ -52,12 +52,12 @@ jest.mock(
 const result = (value: unknown) => ({ unwrap: () => Promise.resolve(value) });
 const failure = (error: unknown) => ({ unwrap: () => Promise.reject(error) });
 
-const trainspace = (step: number) =>
+const trainspace = (step: number, dataset = "IRIS") =>
   ({
     name: "Iris demo",
     dataSource: "TABULAR",
     step: step,
-    datasetData: { name: "IRIS", isDefaultDataset: true },
+    datasetData: { name: dataset, isDefaultDataset: true },
   } as TrainspaceData);
 
 // The review step's Train button saves the trainspace with step 3, one past
@@ -67,6 +67,11 @@ const clickTrain = () => {
   const view = render(<TabularTrainspace />);
   mockState.trainspace = trainspace(3);
   view.rerender(<TabularTrainspace />);
+  // Clicking Train again saves a fresh copy of the trainspace.
+  return (dataset = "IRIS") => {
+    mockState.trainspace = trainspace(3, dataset);
+    view.rerender(<TabularTrainspace />);
+  };
 };
 
 beforeEach(() => jest.clearAllMocks());
@@ -123,6 +128,31 @@ describe("Train", () => {
       expect(toast.error).toHaveBeenCalledWith("Trainspace not found")
     );
     expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("retries with the trainspace it already made, and makes a new one if the dataset changed", async () => {
+    mockCreate
+      .mockReturnValueOnce(result({ trainspaceId: "iris-id" }))
+      .mockReturnValueOnce(result({ trainspaceId: "wine-id" }));
+    mockTrain
+      .mockReturnValueOnce(failure({ status: "FETCH_ERROR" }))
+      .mockReturnValueOnce(failure({ status: "FETCH_ERROR" }))
+      .mockReturnValue(result({}));
+
+    const clickTrainAgain = clickTrain();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+
+    clickTrainAgain();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(2));
+    expect(mockCreate).toHaveBeenCalledTimes(1);
+    expect(mockTrain.mock.calls[1][0].trainspaceId).toBe("iris-id");
+
+    // Django would reject the Iris trainspace for Wine, so make a new one.
+    clickTrainAgain("WINE");
+    await waitFor(() =>
+      expect(mockPush).toHaveBeenCalledWith({ pathname: "/train/wine-id" })
+    );
+    expect(mockCreate).toHaveBeenCalledTimes(2);
   });
 
   it("says the backend may be down when there is no response", async () => {
