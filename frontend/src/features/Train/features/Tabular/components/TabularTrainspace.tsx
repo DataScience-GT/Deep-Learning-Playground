@@ -1,7 +1,7 @@
 import { useAppDispatch, useAppSelector } from "@/common/redux/hooks";
 import { TrainspaceData } from "@/features/Train/features/Tabular/types/tabularTypes";
 import { UseFormHandleSubmit, useForm } from "react-hook-form";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import TrainspaceLayout from "@/features/Train/components/TrainspaceLayout";
 import {
   Button,
@@ -20,6 +20,7 @@ import { useTrainTabularMutation } from "../redux/tabularApi";
 import { useRouter } from "next/router";
 import { removeTrainspaceData } from "@/features/Train/redux/trainspaceSlice";
 import { useCreateTrainspaceMutation } from "@/features/Train/redux/trainspaceApi";
+import { toast } from "react-toastify";
 
 const TabularTrainspace = () => {
   const trainspace = useAppSelector(
@@ -96,6 +97,9 @@ const TrainspaceStepInner = ({
   const [isButtonClicked, setIsButtonClicked] = useState<boolean>(false);
   const [createTrainspace] = useCreateTrainspaceMutation();
   const [train] = useTrainTabularMutation();
+  // The trainspace Django already made. A retry after a failed train reuses
+  // it, unless the name or dataset changed (Django rejects a dataset mismatch).
+  const created = useRef<{ key: string; id: string }>();
   const dispatch = useAppDispatch();
   const router = useRouter();
 
@@ -115,7 +119,13 @@ const TrainspaceStepInner = ({
       setStep(trainspace.step);
     else {
       const inner = async () => {
-        const { trainspaceId } = await createTrainspace(trainspace).unwrap();
+        const key = JSON.stringify([trainspace.name, trainspace.datasetData]);
+        if (created.current?.key !== key)
+          created.current = {
+            key: key,
+            id: (await createTrainspace(trainspace).unwrap()).trainspaceId,
+          };
+        const trainspaceId = created.current.id;
         await train({
           trainspaceData: trainspace,
           trainspaceId: trainspaceId,
@@ -124,7 +134,14 @@ const TrainspaceStepInner = ({
           dispatch(removeTrainspaceData());
         });
       };
-      inner();
+      inner().catch((error: { data?: { message?: string } }) => {
+        // Django's 400/404 bodies carry a message; a dead backend has none.
+        toast.error(
+          error?.data?.message ??
+            "Could not start training. Is the backend running?"
+        );
+        setIsButtonClicked(false);
+      });
     }
   }, [trainspace]);
 

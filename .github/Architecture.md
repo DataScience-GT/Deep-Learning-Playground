@@ -94,7 +94,12 @@
 |  |  |  |- 📂 features:
 |  |  |  |  |- 📂 Train:
 |  |  |  |  |  |- 📂 Tabular:
+|  |  |  |  |  |  |- 📜 TabularTrainspace.test.tsx
+|  |  |  |  |  |  |- 📜 modelBuilder.test.tsx
 |  |  |  |  |  |  |- 📜 defaultLayers.test.ts
+|  |  |  |  |  |  |- 📜 flowGraph.test.ts
+|  |  |  |  |  |  |- 📜 trainRequest.test.ts
+|  |  |  |  |  |- 📜 trainspaceApi.test.ts
 |  |  |- 📂 backend_outputs:
 |  |  |  |- 📜 model.pkl
 |  |  |  |- 📜 my_deep_learning_model.onnx : Last ONNX file output
@@ -164,6 +169,9 @@
 |  |  |  |  |  |- 📂 Tabular:
 |  |  |  |  |  |  |- 📂 constants:
 |  |  |  |  |  |  |  |- 📜 tabularConstants.ts
+|  |  |  |  |  |  |- 📂 utils:
+|  |  |  |  |  |  |  |- 📜 trainRequest.ts
+|  |  |  |  |  |  |  |- 📜 flowGraph.ts
 |  |  |  |  |  |  |- 📂 types:
 |  |  |  |  |  |  |  |- 📜 tabularTypes.ts
 |  |  |  |  |  |  |- 📂 components:

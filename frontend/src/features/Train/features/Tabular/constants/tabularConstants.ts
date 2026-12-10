@@ -58,7 +58,7 @@ export const STEP_SETTINGS = {
     ],
     optimizers: [
       { label: "Stochastic Gradient Descent", value: "SGD" },
-      { label: "Adam Optimization", value: "Adam" },
+      { label: "Adam Optimization", value: "ADAM" },
     ],
     layerValues: ["LINEAR", "RELU", "TANH", "SOFTMAX", "SIGMOID", "LOGSOFTMAX"],
     layers: {
@@ -72,6 +72,8 @@ export const STEP_SETTINGS = {
             max: 1600,
             required: true,
             type: "number",
+            // Filled in from the layer before it, so the user never types it.
+            inferred: true,
           },
           {
             label: "Output Size",
@@ -108,6 +110,7 @@ export const STEP_SETTINGS = {
             max: 2,
             required: true,
             type: "number",
+            default: -1,
           },
         ],
         description:
@@ -130,6 +133,7 @@ export const STEP_SETTINGS = {
             max: 2,
             required: true,
             type: "number",
+            default: -1,
           },
         ],
         description:
@@ -156,4 +160,12 @@ export const DEFAULT_LAYERS: {
     // so a final Softmax would apply it twice and slow training (#40).
     { value: "LINEAR", parameters: [10, 3] },
   ],
+};
+
+// Number of target classes in the built-in classification datasets, used to
+// check that the last layer outputs one value per class.
+export const NUM_CLASSES: Partial<Record<string, number>> = {
+  IRIS: 3,
+  WINE: 3,
+  DIGITS: 10,
 };

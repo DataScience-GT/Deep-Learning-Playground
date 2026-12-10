@@ -98,7 +98,7 @@ const trainspaceApi = backendApi
         TabularTrainspaceData<"TRAIN"> | ImageTrainspaceData<"TRAIN">
       >({
         query: (trainspaceData) => ({
-          url: "/api/lambda/trainspace",
+          url: "/api/training/trainspace",
           method: "POST",
           body: {
             name: trainspaceData.name,
@@ -107,6 +107,9 @@ const trainspaceApi = backendApi
             review_data: trainspaceData.reviewData,
             // TODO: add model_id
           },
+        }),
+        transformResponse: (response: { trainspace_id: string }) => ({
+          trainspaceId: response.trainspace_id,
         }),
       }),
       getTrainspace: builder.query<
