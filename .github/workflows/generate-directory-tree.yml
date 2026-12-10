@@ -1,9 +1,22 @@
 name: Directory Tree Generator
 
+# Runs after merge, not on PRs. A bot commit pushed to a PR branch leaves
+# every check on the new head waiting for approval (#37).
 on:
-  pull_request:
+  push:
     branches:
       - 'nextjs'
+    paths:
+      - 'frontend/**'
+      - 'training/**'
+      - 'file_tree_generator.py'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: directory-tree
+  cancel-in-progress: true
 
 jobs:
   generate-directory-tree:
@@ -16,7 +29,7 @@ jobs:
       run: |
         pip install regex
         python ./file_tree_generator.py
-        
+
     - uses: stefanzweifel/git-auto-commit-action@v7
       with:
         commit_message: ":art: Auto-generated directory tree for repository in Architecture.md"
