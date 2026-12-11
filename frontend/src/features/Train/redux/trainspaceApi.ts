@@ -111,17 +111,16 @@ const trainspaceApi = backendApi
       }),
       getTrainspace: builder.query<
         {
-          config: unknown;
-          detailedTrainResultsData: DetailedTrainResultsData | undefined;
+          name: string;
+          status: "QUEUED" | "TRAINING" | "SUCCESS" | "ERROR";
+          results: DetailedTrainResultsData | null;
+          error: string | null;
         },
-        { trainspaceId: string; withResults: boolean }
+        string
       >({
-        query: ({ trainspaceId, withResults }) => ({
-          url: `/api/lambda/trainspace/${trainspaceId}`,
+        query: (trainspaceId) => ({
+          url: `/api/training/trainspace/${encodeURIComponent(trainspaceId)}`,
           method: "GET",
-          params: {
-            with_results: withResults,
-          },
         }),
       }),
     }),
